@@ -1,37 +1,76 @@
 // src/App.jsx
 
-import { lazy, Suspense } from "react";
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
-import { AuthProvider } from "./context/AuthContext";
+import {
+    lazy,
+    Suspense,
+} from "react";
+
+import {
+    BrowserRouter as Router,
+    Navigate,
+    Route,
+    Routes,
+} from "react-router-dom";
+
+import {
+    AuthProvider,
+} from "./context/AuthContext";
 
 import LoginPage from "./pages/Login/LoginPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 
 import "./App.css";
 
-const Dashboard = lazy(() => import("./pages/dashboard/dashboard"));
-const MatriculaPage = lazy(() => import("./pages/matricula/MatriculaPage"));
-const RecibosPage = lazy(() => import("./pages/recibos/RecibosPage"));
-const UsuariosPage = lazy(() => import("./pages/admin/UsuariosPage"));
-const PerfilEstudiante = lazy(() => import("./pages/perfil_studiante/perfil_estudiante"));
-const PlanEstudioForm = lazy(() => import("./pages/plan_studio/PlanEstudioForm"));
-const VerPlanEstudio = lazy(() => import("./pages/plan_studio/VerPlanEstudio"));
-const ExamenTeoricoPage = lazy(() => import("./pages/examen_teorico/ExamenTeoricoPage"));
-const ExamenTeoricoEstudiante = lazy(() => import("./pages/examen_teorico/ExamenTeoricoEstudiante"));
-const InstructoresPage = lazy(() => import("./pages/instructores/InstructoresPage"));
-const Configuraciones = lazy(() => import("./pages/dashboard/configuraciones"));
+
+const Dashboard = lazy(() =>
+    import("./pages/dashboard/dashboard")
+);
+
+const PlanEstudioForm = lazy(() =>
+    import("./pages/plan_studio/PlanEstudioForm")
+);
+
+const VerPlanEstudio = lazy(() =>
+    import("./pages/plan_studio/VerPlanEstudio")
+);
+
+const ExamenTeoricoPage = lazy(() =>
+    import(
+        "./pages/examen_teorico/ExamenTeoricoPage"
+    )
+);
+
+const ExamenTeoricoEstudiante = lazy(() =>
+    import(
+        "./pages/examen_teorico/ExamenTeoricoEstudiante"
+    )
+);
 
 function App() {
     return (
         <AuthProvider>
             <Router>
-                <Suspense fallback={<div className="cargando-pagina">Cargando...</div>}>
+                <Suspense
+                    fallback={
+                        <div className="cargando-pagina">
+                            Cargando...
+                        </div>
+                    }
+                >
                     <Routes>
-                        <Route path="/login" element={<LoginPage />} />
+                        <Route
+                            path="/login"
+                            element={<LoginPage />}
+                        />
 
                         <Route
                             path="/"
-                            element={<Navigate to="/login" replace />}
+                            element={
+                                <Navigate
+                                    to="/login"
+                                    replace
+                                />
+                            }
                         />
 
                         <Route
@@ -46,16 +85,29 @@ function App() {
                         <Route
                             path="/dashboard/matricula"
                             element={
-                                <ProtectedRoute rolesPermitidos={["admin"]}>
-                                    <MatriculaPage />
+                                <ProtectedRoute
+                                    rolesPermitidos={[
+                                        "admin",
+                                        "administrador",
+                                        "secretaria",
+                                    ]}
+                                >
+                                    <Dashboard />
                                 </ProtectedRoute>
                             }
                         />
 
                         <Route
-                            path="/dashboard/examen-teorico"
+                            path={
+                                "/dashboard/"
+                                + "examen-teorico"
+                            }
                             element={
-                                <ProtectedRoute rolesPermitidos={["admin"]}>
+                                <ProtectedRoute
+                                    rolesPermitidos={[
+                                        "admin",
+                                    ]}
+                                >
                                     <ExamenTeoricoPage />
                                 </ProtectedRoute>
                             }
@@ -64,8 +116,29 @@ function App() {
                         <Route
                             path="/dashboard/recibos"
                             element={
-                                <ProtectedRoute rolesPermitidos={["admin"]}>
-                                    <RecibosPage />
+                                <ProtectedRoute
+                                    rolesPermitidos={[
+                                        "admin",
+                                        "administrador",
+                                        "secretaria",
+                                    ]}
+                                >
+                                    <Dashboard />
+                                </ProtectedRoute>
+                            }
+                        />
+
+                        <Route
+                            path="/dashboard/solvencia"
+                            element={
+                                <ProtectedRoute
+                                    rolesPermitidos={[
+                                        "admin",
+                                        "administrador",
+                                        "secretaria",
+                                    ]}
+                                >
+                                    <Dashboard />
                                 </ProtectedRoute>
                             }
                         />
@@ -74,7 +147,7 @@ function App() {
                             path="/dashboard/perfiles"
                             element={
                                 <ProtectedRoute>
-                                    <PerfilEstudiante />
+                                    <Dashboard />
                                 </ProtectedRoute>
                             }
                         />
@@ -82,14 +155,23 @@ function App() {
                         <Route
                             path="/dashboard/usuarios"
                             element={
-                                <ProtectedRoute rolesPermitidos={["admin"]}>
-                                    <UsuariosPage />
+                                <ProtectedRoute
+                                    rolesPermitidos={[
+                                        "admin",
+                                        "administrador",
+                                        "secretaria",
+                                    ]}
+                                >
+                                    <Dashboard />
                                 </ProtectedRoute>
                             }
                         />
 
                         <Route
-                            path="/dashboard/plan-estudio"
+                            path={
+                                "/dashboard/"
+                                + "plan-estudio"
+                            }
                             element={
                                 <ProtectedRoute>
                                     <Dashboard />
@@ -98,65 +180,207 @@ function App() {
                         />
 
                         <Route
-                            path="/dashboard/plan-estudio/editar/:id"
+                            path={
+                                "/dashboard/"
+                                + "plan-estudio/"
+                                + "editar/:id"
+                            }
                             element={
-                                <ProtectedRoute rolesPermitidos={["admin"]}>
+                                <ProtectedRoute
+                                    rolesPermitidos={[
+                                        "admin",
+                                    ]}
+                                >
                                     <PlanEstudioForm />
                                 </ProtectedRoute>
                             }
                         />
 
                         <Route
-                            path="/dashboard/plan-estudio/ver"
+                            path={
+                                "/dashboard/"
+                                + "plan-estudio/ver"
+                            }
                             element={
-                                <ProtectedRoute rolesPermitidos={["admin"]}>
+                                <ProtectedRoute
+                                    rolesPermitidos={[
+                                        "admin",
+                                    ]}
+                                >
                                     <VerPlanEstudio />
                                 </ProtectedRoute>
                             }
                         />
 
                         <Route
-                            path="/dashboard/plan-estudio/nuevo"
+                            path={
+                                "/dashboard/"
+                                + "plan-estudio/nuevo"
+                            }
                             element={
-                                <ProtectedRoute rolesPermitidos={["admin"]}>
+                                <ProtectedRoute
+                                    rolesPermitidos={[
+                                        "admin",
+                                    ]}
+                                >
                                     <PlanEstudioForm />
                                 </ProtectedRoute>
                             }
                         />
 
                         <Route
-                            path="/dashboard/instructores"
+                            path={
+                                "/dashboard/instructores"
+                            }
                             element={
-                                <ProtectedRoute rolesPermitidos={["admin"]}>
-                                    <InstructoresPage />
+                                <ProtectedRoute
+                                    rolesPermitidos={[
+                                        "admin",
+                                        "administrador",
+                                        "secretaria",
+                                    ]}
+                                >
+                                    <Dashboard />
                                 </ProtectedRoute>
                             }
                         />
 
                         <Route
-                            path="/dashboard/configuraciones"
+                            path={
+                                "/dashboard/"
+                                + "configuraciones"
+                            }
                             element={
-                                <ProtectedRoute rolesPermitidos={["admin"]}>
-                                    <Configuraciones />
+                                <ProtectedRoute
+                                    rolesPermitidos={[
+                                        "admin",
+                                        "administrador",
+                                        "secretaria",
+                                    ]}
+                                >
+                                    <Dashboard />
                                 </ProtectedRoute>
                             }
                         />
 
                         <Route
-                            path="/dashboard/mi-examen-teorico"
+                            path="/dashboard/estudiantes"
                             element={
-                                <ProtectedRoute rolesPermitidos={["estudiante"]}>
+                                <ProtectedRoute
+                                    rolesPermitidos={[
+                                        "admin",
+                                        "administrador",
+                                        "secretaria",
+                                    ]}
+                                >
+                                    <Dashboard />
+                                </ProtectedRoute>
+                            }
+                        />
+
+                        <Route
+                            path="/dashboard/calendario"
+                            element={
+                                <ProtectedRoute>
+                                    <Dashboard />
+                                </ProtectedRoute>
+                            }
+                        />
+
+                        <Route
+                            path="/dashboard/asistencia"
+                            element={
+                                <ProtectedRoute
+                                    rolesPermitidos={[
+                                        "admin",
+                                        "administrador",
+                                        "secretaria",
+                                        "instructor",
+                                    ]}
+                                >
+                                    <Dashboard />
+                                </ProtectedRoute>
+                            }
+                        />
+
+                        <Route
+                            path="/dashboard/notas"
+                            element={
+                                <ProtectedRoute>
+                                    <Dashboard />
+                                </ProtectedRoute>
+                            }
+                        />
+
+                        {/*
+                            Reportes se muestra dentro de
+                            Dashboard para conservar el sidebar.
+                        */}
+                        <Route
+                            path="/dashboard/reportes"
+                            element={
+                                <ProtectedRoute
+                                    rolesPermitidos={[
+                                        "admin",
+                                        "administrador",
+                                        "secretaria",
+                                    ]}
+                                >
+                                    <Dashboard />
+                                </ProtectedRoute>
+                            }
+                        />
+
+                        {/*
+                            Certificados se muestra dentro de
+                            Dashboard para conservar el sidebar.
+                        */}
+                        <Route
+                            path="/dashboard/certificados"
+                            element={
+                                <ProtectedRoute
+                                    rolesPermitidos={[
+                                        "admin",
+                                        "administrador",
+                                        "secretaria",
+                                    ]}
+                                >
+                                    <Dashboard />
+                                </ProtectedRoute>
+                            }
+                        />
+
+                        <Route
+                            path={
+                                "/dashboard/"
+                                + "mi-examen-teorico"
+                            }
+                            element={
+                                <ProtectedRoute
+                                    rolesPermitidos={[
+                                        "estudiante",
+                                    ]}
+                                >
                                     <ExamenTeoricoEstudiante />
                                 </ProtectedRoute>
                             }
                         />
 
-                        <Route path="*" element={<Navigate to="/login" replace />} />
+                        <Route
+                            path="*"
+                            element={
+                                <Navigate
+                                    to="/login"
+                                    replace
+                                />
+                            }
+                        />
                     </Routes>
                 </Suspense>
             </Router>
         </AuthProvider>
     );
 }
+
 
 export default App;

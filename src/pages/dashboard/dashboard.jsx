@@ -79,6 +79,11 @@ const EstudiantesPage = lazy(
 const ReportesPages = lazy(
   () => import("../reportes/ReportesPages")
 );
+const CertificadosPage = lazy(
+  () => import(
+    "../certificados/CertificadosPage"
+  )
+);
 
 const InstructoresPage = lazy(
   () => import("../instructores/InstructoresPage")
@@ -109,6 +114,36 @@ const escaparHtml = (valor) => {
   );
 };
 
+
+const obtenerTabDesdeRuta = (
+  pathname
+) => {
+  const rutaNormalizada =
+    pathname.replace(/\/+$/, "")
+    || "/";
+
+  const tabsPorRuta = {
+    "/dashboard": "dashboard",
+    "/dashboard/reportes": "reportes",
+    "/dashboard/certificados": "certificados",
+    "/dashboard/estudiantes": "estudiantes",
+    "/dashboard/matricula": "matricula",
+    "/dashboard/solvencia": "recibos",
+    "/dashboard/recibos": "recibos",
+    "/dashboard/usuarios": "usuarios",
+    "/dashboard/instructores": "instructores",
+    "/dashboard/calendario": "calendario",
+    "/dashboard/asistencia": "asistencia",
+    "/dashboard/plan-estudio": "plan_studio",
+    "/dashboard/notas": "notas",
+    "/dashboard/perfiles": "perfil_estudiante",
+    "/dashboard/configuraciones": "configuracion",
+  };
+
+  return tabsPorRuta[rutaNormalizada]
+    || "dashboard";
+};
+
 function Dashboard() {
   const {
     user,
@@ -119,10 +154,13 @@ function Dashboard() {
   const location = useLocation();
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState(() =>
-    location.pathname === "/dashboard/plan-estudio"
-      ? "plan_studio"
-      : "dashboard"
+  const [
+    activeTab,
+    setActiveTab,
+  ] = useState(() =>
+    obtenerTabDesdeRuta(
+      location.pathname
+    )
   );
   const [menuUsuarioAbierto, setMenuUsuarioAbierto] = useState(false);
 
@@ -140,14 +178,11 @@ function Dashboard() {
   const esEstudiante = esRol("estudiante");
 
   useEffect(() => {
-    if (location.pathname === "/dashboard/plan-estudio") {
-      setActiveTab("plan_studio");
-      return;
-    }
-
-    if (location.pathname === "/dashboard") {
-      setActiveTab("dashboard");
-    }
+    setActiveTab(
+      obtenerTabDesdeRuta(
+        location.pathname
+      )
+    );
   }, [location.pathname]);
 
   useEffect(() => {
@@ -262,6 +297,7 @@ function Dashboard() {
     setMenuUsuarioAbierto(false);
     setActiveTab("configuracion");
     setIsSidebarOpen(false);
+    navigate("/dashboard/configuraciones");
   };
 
   const cerrarSesion = async () => {
@@ -319,6 +355,10 @@ function Dashboard() {
       case "reportes":
         if (!esAdmin) return <DashboardHome />;
         return <ReportesPages userRole={rol} />;
+
+      case "certificados":
+        if (!esAdmin) return <DashboardHome />;
+        return <CertificadosPage />;
 
       case "estudiantes":
         if (!esAdmin) return <DashboardHome />;
@@ -445,6 +485,7 @@ function Dashboard() {
               onClick={() => {
                 setActiveTab("reportes");
                 setIsSidebarOpen(false);
+                navigate("/dashboard/reportes");
               }}
               className={`w-full flex items-center p-3 space-x-3 rounded-xl transition hover:cursor-pointer ${
                 activeTab === "reportes"
@@ -469,6 +510,7 @@ function Dashboard() {
                 onClick={() => {
                   setActiveTab("estudiantes");
                   setIsSidebarOpen(false);
+                  navigate("/dashboard/estudiantes");
                 }}
                 className={`w-full flex items-center p-3 space-x-3 rounded-xl transition hover:cursor-pointer ${
                   activeTab === "estudiantes"
@@ -484,6 +526,7 @@ function Dashboard() {
                 onClick={() => {
                   setActiveTab("matricula");
                   setIsSidebarOpen(false);
+                  navigate("/dashboard/matricula");
                 }}
                 className={`w-full flex items-center p-3 space-x-3 rounded-xl transition hover:cursor-pointer ${
                   activeTab === "matricula"
@@ -499,6 +542,7 @@ function Dashboard() {
                 onClick={() => {
                   setActiveTab("recibos");
                   setIsSidebarOpen(false);
+                  navigate("/dashboard/solvencia");
                 }}
                 className={`w-full flex items-center p-3 space-x-3 rounded-xl transition hover:cursor-pointer ${
                   activeTab === "recibos"
@@ -514,6 +558,7 @@ function Dashboard() {
                 onClick={() => {
                   setActiveTab("usuarios");
                   setIsSidebarOpen(false);
+                  navigate("/dashboard/usuarios");
                 }}
                 className={`w-full flex items-center p-3 space-x-3 rounded-xl transition hover:cursor-pointer ${
                   activeTab === "usuarios"
@@ -529,6 +574,7 @@ function Dashboard() {
                 onClick={() => {
                   setActiveTab("instructores");
                   setIsSidebarOpen(false);
+                  navigate("/dashboard/instructores");
                 }}
                 className={`w-full flex items-center p-3 space-x-3 rounded-xl transition hover:cursor-pointer ${
                   activeTab === "instructores"
@@ -552,6 +598,7 @@ function Dashboard() {
             onClick={() => {
               setActiveTab("calendario");
               setIsSidebarOpen(false);
+              navigate("/dashboard/calendario");
             }}
             className={`w-full flex items-center p-3 space-x-3 rounded-xl transition hover:cursor-pointer ${
               activeTab === "calendario"
@@ -568,6 +615,7 @@ function Dashboard() {
               onClick={() => {
                 setActiveTab("asistencia");
                 setIsSidebarOpen(false);
+                navigate("/dashboard/asistencia");
               }}
               className={`w-full flex items-center p-3 space-x-3 rounded-xl transition hover:cursor-pointer ${
                 activeTab === "asistencia"
@@ -600,6 +648,7 @@ function Dashboard() {
             onClick={() => {
               setActiveTab("notas");
               setIsSidebarOpen(false);
+              navigate("/dashboard/notas");
             }}
             className={`w-full flex items-center p-3 space-x-3 rounded-xl transition hover:cursor-pointer ${
               activeTab === "notas"
@@ -615,6 +664,7 @@ function Dashboard() {
             onClick={() => {
               setActiveTab("perfil_estudiante");
               setIsSidebarOpen(false);
+              navigate("/dashboard/perfiles");
             }}
             className={`w-full flex items-center p-3 space-x-3 rounded-xl transition hover:cursor-pointer ${
               activeTab === "perfil_estudiante"
