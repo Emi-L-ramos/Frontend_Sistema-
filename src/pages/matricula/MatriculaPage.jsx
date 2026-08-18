@@ -234,7 +234,7 @@ function MatriculaPage() {
                             font-weight: bold;
                         }
 
-                        .footer-nota {
+                        .footer {
                             font-size: 11px;
                             margin-top: 20px;
                         }
@@ -418,17 +418,23 @@ function MatriculaPage() {
                         </div>
                     </div>
 
-                    <div class="footer-nota">
-                        <strong>NOTA:</strong><br>
-                        1- NO SE ACEPTA DEVOLUCIONES.<br>
-                        2- TIENE 15 DÍAS PARA GESTIÓN DE LICENCIA.<br>
-                        3- AUSENCIA INJUSTIFICADA ES CLASE DADA.
-                    </div>
+                    <footer> 
 
-                    <div class="pie-pagina">
-                        <strong>ESCUELA DE MANEJO EL CACIQUE ADIACT</strong><br>
-                        Gasolinera UNO Sutiava 1 cuadra al norte y ½ c. oeste. Teléfono: 2315 - 2568
-                    </div>
+                        <div class="footer-nota">
+                            <strong>NOTA:</strong><br>
+                            1- NO SE ACEPTA DEVOLUCIONES.<br>
+                            2- TIENE 15 DÍAS PARA GESTIÓN DE LICENCIA.<br>
+                            3- AUSENCIA INJUSTIFICADA ES CLASE DADA.
+                        </div>
+
+                        <div class="pie-pagina">
+                            <strong>ESCUELA DE MANEJO EL CACIQUE ADIACT</strong><br>
+                            Gasolinera UNO Sutiava 1 cuadra al norte y ½ c. oeste. Teléfono: 2315 - 2568
+                        </div>
+                        
+                    
+                    <footer/>
+
 
                     <script>
                         window.onload = function() {

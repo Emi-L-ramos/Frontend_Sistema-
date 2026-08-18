@@ -468,6 +468,7 @@ function ReportesPages() {
                         recibo.matricula_data
                             ?.estudiante_cedula ||
                         "N/A",
+                    
 
                     "Tipo de Pago":
                         obtenerEstado(recibo),
@@ -481,9 +482,9 @@ function ReportesPages() {
                     "Total del curso (C$)":
                         totalCurso,
 
-                    "Método de Pago":
-                        recibo.metodo_pago ||
-                        "Efectivo",
+                    // "Método de Pago":
+                    //     recibo.metodo_pago ||
+                    //     "Efectivo",
 
                     Observaciones:
                         recibo.observaciones || "",
@@ -538,7 +539,7 @@ function ReportesPages() {
             "Por Pagar (C$)": totalesMoneda.G,
             "Total del curso (C$)":
                 totalesMoneda.H,
-            "Método de Pago": "",
+            // "Método de Pago": "",
             Observaciones: "",
         });
 
