@@ -153,15 +153,19 @@ function RecibosForm({ onSave, initialData = null }) {
             const todasLasMatriculas = Array.isArray(data) ? data : data.results || [];
             const searchTerm = termino.toLowerCase();
 
-            // ========== FILTRO CORREGIDO ==========
-            // Solo mostrar matrículas que NO están pagadas (estado NO es "matriculado")
             const filtrados = todasLasMatriculas.filter((mat) => {
                 const nombreCoincide = mat.estudiante_nombre?.toLowerCase().includes(searchTerm);
                 const cedulaCoincide = mat.estudiante_cedula?.toLowerCase().includes(searchTerm);
-                const estaPagada = mat.estado === "matriculado"; // ← CAMBIADO de "aprobado" a "matriculado"
-                
-                // Mostrar solo si coincide el nombre/cedula Y NO está pagada
-                return (nombreCoincide || cedulaCoincide) && !estaPagada;
+                const estaPagada = mat.estado === "matriculado";
+                const tieneCreditoPendiente = Boolean(
+                    mat.credito_pendiente
+                );
+
+                return (
+                    nombreCoincide || cedulaCoincide
+                ) && (
+                    !estaPagada || tieneCreditoPendiente
+                );
             });
 
             setResultadosBusqueda(filtrados);
@@ -233,9 +237,10 @@ function RecibosForm({ onSave, initialData = null }) {
     };
 
     const seleccionarEstudiante = (matricula) => {
-        // ========== VALIDACIÓN CORREGIDA ==========
-        // Verificar si la matrícula ya está pagada
-        if (matricula.estado === "matriculado") { // ← CAMBIADO de "aprobado" a "matriculado"
+        if (
+            matricula.estado === "matriculado" &&
+            !matricula.credito_pendiente
+        ) {
             Swal.fire(
                 "Matrícula ya pagada",
                 `Este estudiante ya completó el pago del curso ${etiquetaTipoCurso(normalizarTipoCurso(matricula))}. No se pueden registrar más pagos para esta matrícula.`,
@@ -329,7 +334,10 @@ function RecibosForm({ onSave, initialData = null }) {
                     nuevoForm.monto_pagado = String(
                         montoCompleto
                     );
-                } else if (value === "beneficio") {
+                } else if (value === "descuento") {
+                    nuevoForm.monto_pagado = "0";
+                } else if (value === "credito") {
+                    nuevoForm.numero_recibo = "";
                     nuevoForm.monto_pagado = "0";
                 } else {
                     nuevoForm.monto_pagado = "";
@@ -393,7 +401,7 @@ function RecibosForm({ onSave, initialData = null }) {
             }
 
             if (
-                form.tipo_pago !== "beneficio" &&
+                form.tipo_pago !== "descuento" &&
                 montoEditado <= 0
             ) {
                 Swal.fire(
@@ -456,7 +464,10 @@ function RecibosForm({ onSave, initialData = null }) {
             return;
         }
 
-        if (!form.numero_recibo) {
+        if (
+            form.tipo_pago !== "credito" &&
+            !form.numero_recibo
+        ) {
             Swal.fire("Error", "Debe ingresar el número de recibo", "error");
             setLoading(false);
             return;
@@ -484,7 +495,12 @@ function RecibosForm({ onSave, initialData = null }) {
         const totalCurso = obtenerTotalCurso();
         const monto = parseFloat(form.monto_pagado || 0);
 
-        if (form.tipo_pago !== "beneficio" && (!monto || monto <= 0)) {
+        if (
+            !["descuento", "credito"].includes(
+                form.tipo_pago
+            ) &&
+            (!monto || monto <= 0)
+        ) {
             Swal.fire("Error", "Debe ingresar un monto válido", "error");
             setLoading(false);
             return;
@@ -607,13 +623,19 @@ function RecibosForm({ onSave, initialData = null }) {
 
         const datosEnvio = {
             matricula: parseInt(form.matricula),
-            numero_recibo: form.numero_recibo,
+            numero_recibo:
+                form.tipo_pago === "credito"
+                    ? null
+                    : form.numero_recibo,
             fecha_pago: form.fecha_pago,
             tipo_pago: form.tipo_pago,
             cantidad: cantidadEnvio,
             monto_unitario: Number(form.monto_unitario || 0),
             concepto: form.concepto,
-            monto_pagado: montoFinal,
+            monto_pagado:
+                form.tipo_pago === "credito"
+                    ? 0
+                    : montoFinal,
             horas_reforzamiento: horasEnvio,
             observaciones: form.observaciones || "",
         };
@@ -623,7 +645,9 @@ function RecibosForm({ onSave, initialData = null }) {
 
             Swal.fire({
                 title: "¡Recibo creado!",
-                text: `Monto registrado: C$${formatearDinero(montoFinal)}`,
+                text: form.tipo_pago === "credito"
+                    ? "El crédito fue registrado. No se sumó a los ingresos."
+                    : `Monto registrado: C$${formatearDinero(montoFinal)}`,
                 icon: "success",
                 confirmButtonText: "Aceptar",
             }).then(() => {
@@ -761,7 +785,10 @@ function RecibosForm({ onSave, initialData = null }) {
                             ) : resultadosBusqueda.length > 0 ? (
                                 resultadosBusqueda.map((mat) => {
                                     const matriculaBloqueada =
-                                        mat.estado === "matriculado" ||
+                                        (
+                                            mat.estado === "matriculado" &&
+                                            !mat.credito_pendiente
+                                        ) ||
                                         mat.estado === "finalizado" ||
                                         mat.estado === "cancelado";
 
@@ -812,7 +839,11 @@ function RecibosForm({ onSave, initialData = null }) {
                                             </div>
 
                                             <div className="text-right shrink-0">
-                                                {matriculaBloqueada ? (
+                                                {mat.credito_pendiente ? (
+                                                    <span className="text-xs px-3 py-1 rounded-full bg-red-100 text-red-700 font-semibold">
+                                                        En crédito
+                                                    </span>
+                                                ) : matriculaBloqueada ? (
                                                     <span className="text-xs px-3 py-1 rounded-full bg-green-100 text-green-700 font-semibold">
                                                         {mat.estado === "matriculado"
                                                             ? "Pagado"
@@ -868,11 +899,15 @@ function RecibosForm({ onSave, initialData = null }) {
                             <p className="text-sm mt-2">
                                 Estado actual:{" "}
                                 <span className={`font-bold ${
-                                    matriculaSeleccionada.estado === "matriculado"
+                                    matriculaSeleccionada.credito_pendiente
+                                        ? "text-red-600"
+                                        : matriculaSeleccionada.estado === "matriculado"
                                         ? "text-green-600"
                                         : "text-yellow-600"
                                 }`}>
-                                    {matriculaSeleccionada.estado === "matriculado"
+                                    {matriculaSeleccionada.credito_pendiente
+                                        ? "EN CRÉDITO (Pago pendiente)"
+                                        : matriculaSeleccionada.estado === "matriculado"
                                         ? "MATRICULADO (Curso pagado)"
                                         : matriculaSeleccionada.estado === "pendiente"
                                         ? "PENDIENTE (Pago incompleto)"
@@ -906,8 +941,13 @@ function RecibosForm({ onSave, initialData = null }) {
                             name="numero_recibo"
                             value={form.numero_recibo}
                             onChange={handleChange}
-                            className="w-full p-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                            required
+                            disabled={
+                                form.tipo_pago === "credito"
+                            }
+                            className="w-full p-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                            required={
+                                form.tipo_pago !== "credito"
+                            }
                         />
                     </div>
 
@@ -964,7 +1004,8 @@ function RecibosForm({ onSave, initialData = null }) {
                         >
                             <option value="completo">Completo</option>
                             <option value="anticipo">Anticipo</option>
-                            <option value="beneficio">Beneficio</option>
+                            <option value="descuento">Descuento</option>
+                            <option value="credito">Crédito</option>
                         </select>
                     </div>
 
@@ -979,7 +1020,7 @@ function RecibosForm({ onSave, initialData = null }) {
                             value={form.monto_pagado}
                             onChange={handleChange}
                             className={`w-full p-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none ${
-                                form.tipo_pago === "completo" || form.tipo_pago === "beneficio" || esSegundoAnticipo
+                                form.tipo_pago === "completo" || form.tipo_pago === "descuento" || form.tipo_pago === "credito" || esSegundoAnticipo
                                     ? "bg-gray-100 text-gray-700 font-semibold"
                                     : "bg-white"
                             }`}
@@ -987,10 +1028,11 @@ function RecibosForm({ onSave, initialData = null }) {
                                 !isEditing &&
                                 (
                                     form.tipo_pago === "completo" ||
+                                    form.tipo_pago === "credito" ||
                                     esSegundoAnticipo
                                 )
                             }
-                            required={form.tipo_pago !== "beneficio"}
+                            required={!["descuento", "credito"].includes(form.tipo_pago)}
                         />
                     </div>
 

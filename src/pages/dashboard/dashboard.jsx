@@ -168,6 +168,16 @@ function Dashboard() {
     .trim()
     .toLowerCase();
 
+  const nombreRolVisible = user?.is_superuser
+    ? "Superadmin"
+    : {
+        admin: "Administrador",
+        administrador: "Administrador",
+        secretaria: "Secretaría",
+        instructor: "Instructor",
+        estudiante: "Estudiante",
+      }[rol] || "Sin rol";
+
   const esAdmin = esRol(
     "admin",
     "administrador",
@@ -692,8 +702,8 @@ function Dashboard() {
                   <p className="text-sm font-bold text-slate-800 truncate">
                     {user?.username || "Usuario"}
                   </p>
-                  <p className="text-xs text-slate-500 capitalize mt-0.5">
-                    {rol || "sin rol"}
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {nombreRolVisible}
                   </p>
                 </div>
 

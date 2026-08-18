@@ -153,15 +153,24 @@ function MatriculaPage() {
             return;
         }
 
-        ventanaImpresion.document.write(`
+       ventanaImpresion.document.write(`
             <html>
                 <head>
                     <style>
-                        @page { size: A4; margin: 15mm; }
+                        @page {
+                            size: A4;
+                            margin: 15mm;
+                        }
+
+                        html,
+                        body {
+                            margin: 0;
+                            padding: 0;
+                        }
 
                         body {
                             font-family: Arial, sans-serif;
-                            font-size: 14x;
+                            font-size: 14px;
                             line-height: 1.3;
                             color: #000;
                         }
@@ -234,17 +243,40 @@ function MatriculaPage() {
                             font-weight: bold;
                         }
 
-                        .footer {
+                        footer {
+                            position: fixed;
+                            left: 0;
+                            right: 0;
+                            bottom: 0;
+                            z-index: 10;
+                            background: #fff;
                             font-size: 11px;
-                            margin-top: 20px;
+                            page-break-inside: avoid;
+                            break-inside: avoid;
+                        }
+                       .p{
+                            background-color: yellow;
+                            width: 520px;
+                            height: 20px;
+                        }
+
+                        .footer-nota {
+                            line-height: 1.25;
                         }
 
                         .pie-pagina {
-                            margin-top: 40px;
+                            margin-top: 7px;
                             text-align: center;
                             border-top: 2px solid #333;
-                            padding-top: 10px;
+                            padding-top: 6px;
                             font-size: 11px;
+                        }
+
+                        @media print {
+                            footer {
+                                position: fixed;
+                                bottom: 0;
+                            }
                         }
 
                         .value {
@@ -425,6 +457,7 @@ function MatriculaPage() {
                             1- NO SE ACEPTA DEVOLUCIONES.<br>
                             2- TIENE 15 DÍAS PARA GESTIÓN DE LICENCIA.<br>
                             3- AUSENCIA INJUSTIFICADA ES CLASE DADA.
+                            <p class="p"> UNA VEZ INICIA EL CURSO 30 DIAS DE USENCIA ES CURSO DADO <p/>
                         </div>
 
                         <div class="pie-pagina">
@@ -433,7 +466,7 @@ function MatriculaPage() {
                         </div>
                         
                     
-                    <footer/>
+                    </footer>
 
 
                     <script>

@@ -17,6 +17,7 @@ const USUARIOS_POR_PAGINA = 25;
 
 function UsuariosPage() {
     const { token, user: usuarioActual } = useAuth();
+    const esSuperadmin = Boolean(usuarioActual?.is_superuser);
 
     const [usuarios, setUsuarios] = useState([]);
     const [roles, setRoles] = useState([]);
@@ -80,7 +81,9 @@ function UsuariosPage() {
         const valorRol = rol.value || "";
 
         acc[valorRol] = usuarios.filter(u => {
-            const rolUsuario = normalizarRol(u.rol);
+            const rolUsuario = u.is_superuser
+                ? "superadmin"
+                : normalizarRol(u.rol);
             return rolUsuario === valorRol;
         });
 
@@ -100,11 +103,9 @@ function UsuariosPage() {
                 respuestaInstructores,
                 respuestaTotalEstudiantes,
             ] = await Promise.all([
-                api.get("/usuarios/", {
-                    params: {
-                        rol: "admin",
-                    },
-                }),
+                esSuperadmin
+                    ? api.get("/usuarios/")
+                    : Promise.resolve({ data: [] }),
 
                 api.get("/usuarios/", {
                     params: {
@@ -127,9 +128,16 @@ function UsuariosPage() {
             const totalData =
                 respuestaTotalEstudiantes.data;
 
-            const administradores = Array.isArray(adminData)
+            const todosLosUsuarios = Array.isArray(adminData)
                 ? adminData
                 : adminData.results || [];
+
+            const administradores = todosLosUsuarios.filter(usuario => {
+                const rolUsuario = normalizarRol(usuario.rol);
+                return Boolean(usuario.is_superuser) ||
+                    rolUsuario === "admin" ||
+                    rolUsuario === "superadmin";
+            });
 
             const usuariosInstructores = Array.isArray(
                 instructoresData
@@ -153,9 +161,10 @@ function UsuariosPage() {
             });
 
             setConteoAdmin(
-                Array.isArray(adminData)
-                    ? adminData.length
-                    : adminData.count || 0
+                administradores.filter(
+                    usuario => !usuario.is_superuser &&
+                        normalizarRol(usuario.rol) !== "superadmin"
+                ).length
             );
 
             setConteoInstructores(
@@ -242,7 +251,7 @@ function UsuariosPage() {
                 estudiante: "bg-blue-100 text-blue-700",
             };
 
-            const rolesFormateados = (Array.isArray(data) ? data : []).map(r => {
+            let rolesFormateados = (Array.isArray(data) ? data : []).map(r => {
                 const nombre = r.nombre || r.label || r.value || "";
                 const value = nombre.toLowerCase();
 
@@ -256,8 +265,28 @@ function UsuariosPage() {
                 };
             });
 
+            if (!esSuperadmin) {
+                rolesFormateados = rolesFormateados.filter(
+                    r => r.value === "instructor" || r.value === "estudiante"
+                );
+            } else {
+                const existeRolSuperadmin = rolesFormateados.some(
+                    r => r.value === "superadmin"
+                );
+
+                if (!existeRolSuperadmin) {
+                    rolesFormateados.unshift({
+                        id: "superadmin",
+                        value: "superadmin",
+                        label: "Superadmin",
+                        color: "bg-indigo-100 text-indigo-700",
+                    });
+                }
+            }
+
             rolesFormateados.sort((a, b) => {
                 const orden = {
+                    superadmin: 0,
                     admin: 1,
                     instructor: 2,
                     estudiante: 3,
@@ -331,7 +360,8 @@ function UsuariosPage() {
             username: form.username,
             first_name: form.first_name,
             last_name: form.last_name,
-            rol: form.rol,
+            rol: form.rol === "superadmin" ? "admin" : form.rol,
+            is_superuser: form.rol === "superadmin",
         };
 
         if (form.rol === "estudiante" && form.matricula_id) {
@@ -415,6 +445,41 @@ function UsuariosPage() {
         }
     };
 
+    const cambiarEstadoUsuario = async (usuario) => {
+        if (!esSuperadmin) return;
+
+        if (usuario.id === usuarioActual?.id) {
+            Swal.fire("Acción no permitida", "No puedes desactivar tu propio usuario", "warning");
+            return;
+        }
+
+        const activar = !usuario.is_active;
+        const confirm = await Swal.fire({
+            title: activar ? "¿Activar usuario?" : "¿Desactivar usuario?",
+            text: usuario.username,
+            icon: "question",
+            showCancelButton: true,
+            confirmButtonText: activar ? "Sí, activar" : "Sí, desactivar",
+            cancelButtonText: "Cancelar",
+        });
+
+        if (!confirm.isConfirmed) return;
+
+        try {
+            await api.patch(`/usuarios/${usuario.id}/`, {
+                is_active: activar,
+            });
+            await Promise.all([
+                fetchUsuariosFijos(),
+                fetchUsuariosEstudiantes(),
+            ]);
+            Swal.fire("Éxito", activar ? "Usuario activado" : "Usuario desactivado", "success");
+        } catch (error) {
+            const mensaje = error.response?.data?.error || "No se pudo cambiar el estado";
+            Swal.fire("Error", mensaje, "error");
+        }
+    };
+
     useEffect(() => {
         if (!token) return;
 
@@ -422,7 +487,7 @@ function UsuariosPage() {
         fetchRoles();
         fetchMatriculas();
         fetchInstructores();
-    }, [token]);
+    }, [token, esSuperadmin]);
 
     useEffect(() => {
         if (!token) return;
@@ -442,6 +507,21 @@ function UsuariosPage() {
         const rol = normalizarRol(rolValue);
 
         const estilos = {
+        superadmin: {
+            Icon: FaUserShield,
+            titulo: "Superadmin",
+            descripcion: "Control total de usuarios",
+            subtituloFila: "Cuenta de superadministrador",
+            card: "border-indigo-100 bg-indigo-50/60",
+            cardIcon: "bg-white text-indigo-600 ring-indigo-100",
+            cardNumber: "text-indigo-600",
+            cardGhost: "text-indigo-500",
+            sectionIcon: "bg-indigo-50 text-indigo-600 ring-indigo-100",
+            sectionHeader: "bg-indigo-50/50 border-indigo-100",
+            badge: "bg-indigo-50 text-indigo-700 ring-indigo-100",
+            avatar: "bg-indigo-50 text-indigo-600",
+            hover: "hover:bg-indigo-50/40",
+        },
         admin: {
             Icon: FaUserShield,
             titulo: "Admin",
@@ -568,7 +648,7 @@ function UsuariosPage() {
                 </div>
 
                 <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    <div className="relative min-h-[150px] overflow-hidden rounded-[28px] border border-red-100 bg-red-50/60 px-6 py-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                    <div className={`${esSuperadmin ? "" : "hidden"} relative min-h-[150px] overflow-hidden rounded-[28px] border border-red-100 bg-red-50/60 px-6 py-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md`}>
                         <div className="relative z-10 flex items-center justify-between gap-4">
                             <div className="flex items-center gap-4">
                                 <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-3xl bg-white text-red-500 shadow-sm ring-1 ring-red-100">
@@ -758,9 +838,11 @@ function UsuariosPage() {
 
                                                     <tbody className="divide-y divide-slate-100">
                                                         {lista.map((u) => {
-                                                            const roleInfo = getRoleInfo(u.rol);
-                                                            const visualFila = getRolVisual(u.rol);
-                                                            const rolUsuario = normalizarRol(u.rol);
+                                                            const rolUsuario = u.is_superuser
+                                                                ? "superadmin"
+                                                                : normalizarRol(u.rol);
+                                                            const roleInfo = getRoleInfo(rolUsuario);
+                                                            const visualFila = getRolVisual(rolUsuario);
 
                                                             return (
                                                                 <tr
@@ -868,14 +950,25 @@ function UsuariosPage() {
                                                                                 ✎ Editar
                                                                             </button>
 
-                                                                            {/*<button
-                                                                                type="button"
-                                                                                onClick={() => eliminarUsuario(u.id, u.username)}
-                                                                                className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl bg-red-50 px-4 text-sm font-black text-red-600 ring-1 ring-red-100 transition hover:-translate-y-0.5 hover:bg-red-100 hover:cursor-pointer"
-                                                                            >
-                                                                                🗑 Eliminar
-                                                                            </button>
-                                                                            */}
+                                                                            {esSuperadmin && u.id !== usuarioActual?.id && (
+                                                                                <>
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={() => cambiarEstadoUsuario(u)}
+                                                                                        className={`inline-flex h-10 items-center justify-center rounded-2xl px-4 text-sm font-black ring-1 transition hover:-translate-y-0.5 ${u.is_active ? "bg-amber-50 text-amber-700 ring-amber-100 hover:bg-amber-100" : "bg-emerald-50 text-emerald-700 ring-emerald-100 hover:bg-emerald-100"}`}
+                                                                                    >
+                                                                                        {u.is_active ? "Desactivar" : "Activar"}
+                                                                                    </button>
+
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={() => eliminarUsuario(u.id, u.username)}
+                                                                                        className="inline-flex h-10 items-center justify-center rounded-2xl bg-red-50 px-4 text-sm font-black text-red-600 ring-1 ring-red-100 transition hover:-translate-y-0.5 hover:bg-red-100"
+                                                                                    >
+                                                                                        Eliminar
+                                                                                    </button>
+                                                                                </>
+                                                                            )}
                                                                         </div>
                                                                     </td>
                                                                 </tr>

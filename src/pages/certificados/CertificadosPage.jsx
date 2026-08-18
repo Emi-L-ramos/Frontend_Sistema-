@@ -158,9 +158,14 @@ function CertificadosPage() {
             setCertificados(lista);
 
             const idsDisponibles = new Set(
-                lista.map(
-                    (certificado) => certificado.id
-                )
+                lista
+                    .filter(
+                        (certificado) =>
+                            certificado.puede_imprimir
+                    )
+                    .map(
+                        (certificado) => certificado.id
+                    )
             );
 
             setCertificadosSeleccionados(
@@ -554,6 +559,19 @@ function CertificadosPage() {
     const imprimirCertificado = async (
         certificado
     ) => {
+        if (!certificado.puede_imprimir) {
+            Swal.fire(
+                "Crédito pendiente",
+                certificado.motivo_bloqueo || (
+                    "El certificado no puede descargarse "
+                    + "hasta cancelar el crédito."
+                ),
+                "warning"
+            );
+
+            return;
+        }
+
         try {
             const response = await api.get(
                 `/certificados/`
@@ -603,6 +621,19 @@ function CertificadosPage() {
     const seleccionarCertificado = (
         certificadoId
     ) => {
+        const certificado = certificados.find(
+            (item) => item.id === certificadoId
+        );
+
+        if (certificado && !certificado.puede_imprimir) {
+            Swal.fire(
+                "Crédito pendiente",
+                certificado.motivo_bloqueo,
+                "info"
+            );
+            return;
+        }
+
         setCertificadosSeleccionados(
             (seleccionActual) => {
                 if (
@@ -625,9 +656,14 @@ function CertificadosPage() {
 
 
     const seleccionarTodosCertificados = () => {
-        const idsVisibles = certificados.map(
-            (certificado) => certificado.id
-        );
+        const idsVisibles = certificados
+            .filter(
+                (certificado) =>
+                    certificado.puede_imprimir
+            )
+            .map(
+                (certificado) => certificado.id
+            );
 
         const todosSeleccionados = (
             idsVisibles.length > 0
@@ -1119,8 +1155,16 @@ function CertificadosPage() {
                                     <input
                                         type="checkbox"
                                         checked={
-                                            certificados.length > 0
-                                            && certificados.every(
+                                            certificados.some(
+                                                (certificado) =>
+                                                    certificado.puede_imprimir
+                                            )
+                                            && certificados
+                                                .filter(
+                                                    (certificado) =>
+                                                        certificado.puede_imprimir
+                                                )
+                                                .every(
                                                 (certificado) =>
                                                     certificadosSeleccionados
                                                         .includes(
@@ -1181,6 +1225,10 @@ function CertificadosPage() {
                                         <td className="text-center p-3">
                                             <input
                                                 type="checkbox"
+                                                disabled={
+                                                    !certificado
+                                                        .puede_imprimir
+                                                }
                                                 checked={
                                                     certificadosSeleccionados
                                                         .includes(
@@ -1199,10 +1247,20 @@ function CertificadosPage() {
                                         </td>
 
                                         <td className="p-3 font-semibold text-slate-800">
-                                            {
-                                                certificado
-                                                    .estudiante_nombre
-                                            }
+                                            <div>
+                                                {
+                                                    certificado
+                                                        .estudiante_nombre
+                                                }
+                                            </div>
+
+                                            {certificado
+                                                .credito_pendiente
+                                                && (
+                                                    <span className="mt-1 inline-flex rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-700 ring-1 ring-red-100">
+                                                        Crédito pendiente
+                                                    </span>
+                                                )}
                                         </td>
 
                                         <td className="p-3">
@@ -1260,8 +1318,17 @@ function CertificadosPage() {
                                                 </BotonIcono>
 
                                                 <BotonIcono
-                                                    titulo="Imprimir"
+                                                    titulo={
+                                                        certificado
+                                                            .puede_imprimir
+                                                            ? "Imprimir"
+                                                            : "Bloqueado por crédito pendiente"
+                                                    }
                                                     color="green"
+                                                    disabled={
+                                                        !certificado
+                                                            .puede_imprimir
+                                                    }
                                                     onClick={() => {
                                                         imprimirCertificado(
                                                             certificado
@@ -1780,6 +1847,10 @@ function CertificadosPage() {
                                 certificadoSeleccionado
                             );
                         }}
+                        disabled={
+                            !certificadoSeleccionado
+                                .puede_imprimir
+                        }
                         className="
                             w-full
                             h-12
@@ -1793,6 +1864,8 @@ function CertificadosPage() {
                             gap-2
                             transition
                             hover:bg-emerald-600
+                            disabled:cursor-not-allowed
+                            disabled:opacity-40
                         "
                     >
                         <FiPrinter />
@@ -1870,7 +1943,9 @@ function CertificadosPage() {
                                 flex
                                 items-center
                                 justify-center
-                                gap-2
+                            gap-2
+                            disabled:cursor-not-allowed
+                            disabled:opacity-40
                                 disabled:opacity-50
                                 transition
                                 hover:bg-amber-600
@@ -1985,6 +2060,7 @@ function BotonIcono({
     titulo,
     color,
     onClick,
+    disabled = false,
     children,
 }) {
     const colores = {
@@ -2006,6 +2082,7 @@ function BotonIcono({
             type="button"
             title={titulo}
             onClick={onClick}
+            disabled={disabled}
             className={`
                 w-9
                 h-9
@@ -2015,6 +2092,9 @@ function BotonIcono({
                 justify-center
                 transition
                 hover:scale-105
+                disabled:cursor-not-allowed
+                disabled:opacity-35
+                disabled:hover:scale-100
                 ${colores[color]}
             `}
         >

@@ -183,6 +183,10 @@ function ReportesPages() {
     const [fechaCertificadoDesde, setFechaCertificadoDesde] = useState("");
     const [fechaCertificadoHasta, setFechaCertificadoHasta] = useState("");
     const [certificados, setCertificados] = useState([]);
+    const [
+    certificadosSeleccionados,
+    setCertificadosSeleccionados,
+] = useState([]);
     const [loadingCertificados, setLoadingCertificados] = useState(false);
 
     const getNombre = (item) => item.estudiante_nombre || "";
@@ -369,6 +373,7 @@ function ReportesPages() {
         if (tipo === "completo") return "Completo";
         if (tipo === "beneficio") return "Beneficio";
         if (tipo === "anticipo") return "Anticipo";
+        if (tipo === "credito") return "Crédito";
 
         return "Pendiente";
     };
@@ -428,10 +433,12 @@ function ReportesPages() {
 
         const datosExcel = recibosFiltrados.map(
             (recibo) => {
-                const esBeneficio =
-                    String(
-                        recibo.tipo_pago || ""
-                    ).toLowerCase() === "beneficio";
+                const tipoPago = String(
+                    recibo.tipo_pago || ""
+                ).trim().toLowerCase();
+
+                const esCredito =
+                    tipoPago === "credito";
 
                 const montoPagado = Number(
                     recibo.monto_pagado ??
@@ -440,9 +447,9 @@ function ReportesPages() {
                 );
 
                 const porPagar =
-                    String(recibo.tipo_pago || "")
-                        .trim()
-                        .toLowerCase() === "anticipo"
+                    ["anticipo", "credito"].includes(
+                        tipoPago
+                    )
                         ? Number(recibo.por_pagar ?? 0)
                         : 0;
 
@@ -452,7 +459,9 @@ function ReportesPages() {
 
                 return {
                     "N° Recibo/Factura":
-                        recibo.numero_recibo || "N/A",
+                        esCredito
+                            ? "Crédito"
+                            : recibo.numero_recibo || "N/A",
 
                     Fecha:
                         formatearFecha(
