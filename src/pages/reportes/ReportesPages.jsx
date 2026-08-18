@@ -469,6 +469,10 @@ function ReportesPages() {
                             ?.estudiante_cedula ||
                         "N/A",
 
+                    "Tipo de curso":
+                        recibo.tipo_curso ||
+                        "Sin curso asignado",
+
                     "Tipo de Pago":
                         obtenerEstado(recibo),
 
@@ -485,6 +489,10 @@ function ReportesPages() {
                         recibo.metodo_pago ||
                         "Efectivo",
 
+                    Instructor:
+                        recibo.instructor_nombre ||
+                        "Sin instructor asignado",
+
                     Observaciones:
                         recibo.observaciones || "",
                 };
@@ -495,35 +503,21 @@ function ReportesPages() {
             datosExcel.length;
 
         const totalesMoneda = {
-            F: datosExcel.reduce(
-                (total, fila) => (
-                    total +
-                    Number(
-                        fila["Monto (C$)"] || 0
-                    )
-                ),
-                0
-            ),
-
             G: datosExcel.reduce(
-                (total, fila) => (
-                    total +
-                    Number(
-                        fila["Por Pagar (C$)"] || 0
-                    )
-                ),
+                (total, fila) =>
+                    total + Number(fila["Monto (C$)"] || 0),
                 0
             ),
 
             H: datosExcel.reduce(
-                (total, fila) => (
-                    total +
-                    Number(
-                        fila[
-                            "Total del curso (C$)"
-                        ] || 0
-                    )
-                ),
+                (total, fila) =>
+                    total + Number(fila["Por Pagar (C$)"] || 0),
+                0
+            ),
+
+            I: datosExcel.reduce(
+                (total, fila) =>
+                    total + Number(fila["Total del curso (C$)"] || 0),
                 0
             ),
         };
@@ -533,12 +527,13 @@ function ReportesPages() {
             Fecha: "",
             Estudiante: "",
             Cédula: "",
+            "Tipo de curso": "",
             "Tipo de Pago": "",
-            "Monto (C$)": totalesMoneda.F,
-            "Por Pagar (C$)": totalesMoneda.G,
-            "Total del curso (C$)":
-                totalesMoneda.H,
+            "Monto (C$)": totalesMoneda.G,
+            "Por Pagar (C$)": totalesMoneda.H,
+            "Total del curso (C$)": totalesMoneda.I,
             "Método de Pago": "",
+            Instructor: "",
             Observaciones: "",
         });
 
@@ -553,7 +548,7 @@ function ReportesPages() {
         const ultimaFilaDatos =
             cantidadRecibos + 1;
 
-        ["F", "G", "H"].forEach(
+        ["G", "H", "I"].forEach(
             (columna) => {
                 ws[
                     `${columna}${filaTotalExcel}`
@@ -579,7 +574,7 @@ function ReportesPages() {
             fila <= rangoHoja.e.r;
             fila += 1
         ) {
-            [5, 6, 7].forEach(
+            [6, 7, 8].forEach(
                 (columna) => {
                     const referencia =
                         XLSX.utils.encode_cell({
@@ -600,16 +595,18 @@ function ReportesPages() {
         }
 
         ws["!cols"] = [
-            { wch: 20 },
-            { wch: 14 },
-            { wch: 38 },
-            { wch: 22 },
-            { wch: 17 },
-            { wch: 16 },
-            { wch: 18 },
-            { wch: 22 },
-            { wch: 18 },
-            { wch: 35 },
+            { wch: 20 }, // N° Recibo/Factura
+            { wch: 14 }, // Fecha
+            { wch: 38 }, // Estudiante
+            { wch: 22 }, // Cédula
+            { wch: 20 }, // Tipo de curso
+            { wch: 17 }, // Tipo de Pago
+            { wch: 16 }, // Monto
+            { wch: 18 }, // Por Pagar
+            { wch: 22 }, // Total del curso
+            { wch: 18 }, // Método de Pago
+            { wch: 32 }, // Instructor
+            { wch: 35 }, // Observaciones
         ];
 
         const wb =
