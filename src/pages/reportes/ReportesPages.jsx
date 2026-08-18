@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
     FiPrinter,
     FiCalendar,
@@ -162,6 +163,7 @@ const crearCeldaInformeWord = ({
 };
 
 function ReportesPages() {
+    const navigate = useNavigate();
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(true);
     const [filtroEdad, setFiltroEdad] = useState("");
@@ -181,6 +183,10 @@ function ReportesPages() {
     const [fechaCertificadoDesde, setFechaCertificadoDesde] = useState("");
     const [fechaCertificadoHasta, setFechaCertificadoHasta] = useState("");
     const [certificados, setCertificados] = useState([]);
+    const [
+    certificadosSeleccionados,
+    setCertificadosSeleccionados,
+] = useState([]);
     const [loadingCertificados, setLoadingCertificados] = useState(false);
 
     const getNombre = (item) => item.estudiante_nombre || "";
@@ -367,6 +373,7 @@ function ReportesPages() {
         if (tipo === "completo") return "Completo";
         if (tipo === "beneficio") return "Beneficio";
         if (tipo === "anticipo") return "Anticipo";
+        if (tipo === "credito") return "Crédito";
 
         return "Pendiente";
     };
@@ -426,10 +433,12 @@ function ReportesPages() {
 
         const datosExcel = recibosFiltrados.map(
             (recibo) => {
-                const esBeneficio =
-                    String(
-                        recibo.tipo_pago || ""
-                    ).toLowerCase() === "beneficio";
+                const tipoPago = String(
+                    recibo.tipo_pago || ""
+                ).trim().toLowerCase();
+
+                const esCredito =
+                    tipoPago === "credito";
 
                 const montoPagado = Number(
                     recibo.monto_pagado ??
@@ -438,9 +447,9 @@ function ReportesPages() {
                 );
 
                 const porPagar =
-                    String(recibo.tipo_pago || "")
-                        .trim()
-                        .toLowerCase() === "anticipo"
+                    ["anticipo", "credito"].includes(
+                        tipoPago
+                    )
                         ? Number(recibo.por_pagar ?? 0)
                         : 0;
 
@@ -450,7 +459,9 @@ function ReportesPages() {
 
                 return {
                     "N° Recibo/Factura":
-                        recibo.numero_recibo || "N/A",
+                        esCredito
+                            ? "Crédito"
+                            : recibo.numero_recibo || "N/A",
 
                     Fecha:
                         formatearFecha(
@@ -2213,12 +2224,21 @@ function ReportesPages() {
 
                                 <div className="flex-1">
                                     <h2 className="text-2xl font-extrabold text-slate-900">
-                                        Emisión de certificados
+                                        Administración de certificados
                                     </h2>
 
                                     <p className="text-sm text-slate-500 mt-1">
-                                        Genera certificados PowerPoint para estudiantes egresados del curso principiante con nota teórica y práctica mayor o igual a 80.
+                                        Gestiona el historial, la numeración y la emisión de certificados. También puedes realizar una descarga rápida en PowerPoint por rango de fechas.
                                     </p>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => navigate("/dashboard/certificados")}
+                                        className="mt-4 h-11 px-5 rounded-xl bg-slate-900 text-white font-bold inline-flex items-center justify-center gap-2 hover:bg-slate-800 transition cursor-pointer"
+                                    >
+                                        <FiAward />
+                                        Administrar certificados
+                                    </button>
                                 </div>
                             </div>
 
@@ -2247,7 +2267,12 @@ function ReportesPages() {
                                     </div>
                                 </div>
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <div className="border-t border-dashed border-slate-200 pt-5">
+                                    <p className="text-sm font-bold text-slate-700 mb-3">
+                                        Descarga rápida en PowerPoint
+                                    </p>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                     <button
                                         onClick={buscarEstudiantesParaCertificado}
                                         disabled={loadingCertificados}
@@ -2264,6 +2289,7 @@ function ReportesPages() {
                                         <FiFileText />
                                         Descargar PowerPoint
                                     </button>
+                                    </div>
                                 </div>
 
                                 <div className="border-t border-dashed border-slate-200 pt-4">

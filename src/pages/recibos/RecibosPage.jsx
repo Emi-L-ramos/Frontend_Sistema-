@@ -148,6 +148,7 @@ function RecibosPage() {
         if (tipo === "completo") return "Completo";
         if (tipo === "beneficio") return "Beneficio";
         if (tipo === "anticipo") return "Anticipo";
+        if (tipo === "credito") return "Crédito";
         return "Pendiente";
     };
 
@@ -342,7 +343,9 @@ function RecibosPage() {
                                         >
                                             <td className="px-5 py-4">
                                                 <span className="inline-flex min-w-[82px] items-center justify-center rounded-xl bg-emerald-50 px-3 py-1.5 text-sm font-black text-emerald-700 ring-1 ring-emerald-100">
-                                                    {r.numero_recibo || "N/A"}
+                                                    {r.tipo_pago === "credito"
+                                                        ? "Crédito"
+                                                        : r.numero_recibo || "N/A"}
                                                 </span>
                                             </td>
 
@@ -361,11 +364,13 @@ function RecibosPage() {
                                             </td>
 
                                             <td className="px-5 py-4 whitespace-nowrap font-black text-emerald-600">
-                                                C${formatearDinero(
-                                                    r.monto_pagado ??
-                                                    r.monto_cordobas ??
-                                                    0
-                                                )}
+                                                {r.tipo_pago === "credito"
+                                                    ? "—"
+                                                    : `C$${formatearDinero(
+                                                        r.monto_pagado ??
+                                                        r.monto_cordobas ??
+                                                        0
+                                                    )}`}
                                             </td>
 
                                             <td className="px-5 py-4">
@@ -377,6 +382,8 @@ function RecibosPage() {
                                                             ? "bg-purple-50 text-purple-700 ring-purple-100"
                                                             : obtenerEstado(r) === "Anticipo"
                                                             ? "bg-amber-50 text-amber-700 ring-amber-100"
+                                                            : obtenerEstado(r) === "Crédito"
+                                                            ? "bg-red-50 text-red-700 ring-red-100"
                                                             : "bg-slate-50 text-slate-600 ring-slate-100"
                                                     }`}
                                                 >
@@ -390,8 +397,13 @@ function RecibosPage() {
                                                         setEditData(r);
                                                         setShowModal(true);
                                                     }}
-                                                    className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-100"
-                                                    title="Editar recibo"
+                                                    disabled={r.tipo_pago === "credito"}
+                                                    className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"
+                                                    title={
+                                                        r.tipo_pago === "credito"
+                                                            ? "El crédito se paga mediante un recibo nuevo"
+                                                            : "Editar recibo"
+                                                    }
                                                 >
                                                     <CiEdit className="h-5 w-5" />
                                                 </button>
@@ -418,8 +430,8 @@ function RecibosPage() {
             {showModal && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
-                        <div className="flex justify-between items-center p-4 border-b sticky top-0 bg-white">
-                            <h2 className="text-xl font-bold">
+                        <div className="flex justify-between items-center p-4 sticky top-0 bg-white">
+                            <h2 className="text-2xl font-bold">
                                 {editData ? "Editar Recibo" : "Nuevo Recibo"}
                             </h2>
                             <button 
