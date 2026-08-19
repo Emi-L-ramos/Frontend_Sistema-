@@ -368,11 +368,18 @@ function ReportesPages() {
     };
 
     const obtenerEstado = (r) => {
-        const tipo = r.tipo_pago || "";
+        const tipo = String(
+            r.tipo_pago || ""
+        ).trim().toLowerCase();
 
         if (tipo === "completo") return "Completo";
-        if (tipo === "descuento") return "Descuento";
         if (tipo === "anticipo") return "Anticipo";
+        if (
+            tipo === "descuento" ||
+            tipo === "beneficio"
+        ) {
+            return "Descuento";
+        }
         if (tipo === "credito") return "Crédito";
 
         return "Pendiente";
