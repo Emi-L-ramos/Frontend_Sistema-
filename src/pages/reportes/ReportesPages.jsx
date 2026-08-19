@@ -371,7 +371,7 @@ function ReportesPages() {
         const tipo = r.tipo_pago || "";
 
         if (tipo === "completo") return "Completo";
-        if (tipo === "beneficio") return "Beneficio";
+        if (tipo === "descuento") return "Descuento";
         if (tipo === "anticipo") return "Anticipo";
         if (tipo === "credito") return "Crédito";
 
