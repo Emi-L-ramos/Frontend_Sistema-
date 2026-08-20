@@ -42,6 +42,31 @@ const obtenerMensajeError = (error) => {
     );
 };
 
+const obtenerMensajeErrorImpresion = async (error) => {
+    const data = error.response?.data;
+
+    if (data instanceof Blob) {
+        const texto = await data.text();
+
+        try {
+            const json = JSON.parse(texto);
+
+            return (
+                json.detail
+                || json.error
+                || "No se pudo preparar el certificado para imprimir."
+            );
+        } catch {
+            return (
+                texto
+                || "No se pudo preparar el certificado para imprimir."
+            );
+        }
+    }
+
+    return obtenerMensajeError(error);
+};
+
 
 function CertificadosPage() {
     const navigate = useNavigate();
@@ -555,67 +580,123 @@ function CertificadosPage() {
         }
     };
 
+    const abrirVentanaImpresion = () => {
+    const ventana = window.open(
+        "",
+        "_blank",
+        "width=1100,height=800"
+    );
 
-    const imprimirCertificado = async (
-        certificado
-    ) => {
-        if (!certificado.puede_imprimir) {
-            Swal.fire(
-                "Crédito pendiente",
-                certificado.motivo_bloqueo || (
-                    "El certificado no puede descargarse "
-                    + "hasta cancelar el crédito."
-                ),
-                "warning"
-            );
+    if (!ventana) {
+        Swal.fire(
+            "Ventana bloqueada",
+            "Permite las ventanas emergentes para poder imprimir.",
+            "warning"
+        );
 
-            return;
-        }
+        return null;
+    }
 
-        try {
-            const response = await api.get(
-                `/certificados/`
-                + `${certificado.id}/`
-                + `imprimir/`,
-                {
-                    responseType: "blob",
-                }
-            );
+    ventana.document.write(`
+        <title>Preparando impresión...</title>
+        <div style="font-family: Arial; padding: 24px;">
+            Preparando certificado para imprimir...
+        </div>
+    `);
 
-            const blob = response.data;
+    ventana.document.close();
 
-            const url = (
-                window.URL.createObjectURL(
-                    blob
-                )
-            );
+    return ventana;
+};
 
-            const enlace = (
-                document.createElement("a")
-            );
 
-            enlace.href = url;
+const mostrarPdfEnImpresion = (
+    ventana,
+    blob
+) => {
+    const urlPdf = window.URL.createObjectURL(blob);
 
-            enlace.download = (
-                `certificado_`
-                + `${certificado.numero_asiento}`
-                + `.pptx`
-            );
+    ventana.document.open();
 
-            document.body.appendChild(enlace);
+    ventana.document.write(`
+        <html>
+            <head>
+                <title>Imprimir certificados</title>
+            </head>
 
-            enlace.click();
-            enlace.remove();
+            <body style="margin:0; overflow:hidden;">
+                <iframe
+                    id="documento-pdf"
+                    src="${urlPdf}"
+                    style="border:0; width:100vw; height:100vh;"
+                ></iframe>
+            </body>
+        </html>
+    `);
 
-            window.URL.revokeObjectURL(url);
-        } catch (error) {
-            Swal.fire(
-                "Error",
-                "No se pudo descargar el certificado.",
-                "error"
-            );
-        }
+    ventana.document.close();
+
+    const iframe = ventana.document.getElementById(
+        "documento-pdf"
+    );
+
+    iframe.onload = () => {
+        setTimeout(() => {
+            iframe.contentWindow?.focus();
+            iframe.contentWindow?.print();
+        }, 700);
     };
+
+    ventana.addEventListener(
+        "beforeunload",
+        () => window.URL.revokeObjectURL(urlPdf),
+        { once: true }
+    );
+};
+
+
+   const imprimirCertificado = async (
+    certificado
+) => {
+    if (!certificado.puede_imprimir) {
+        Swal.fire(
+            "Crédito pendiente",
+            certificado.motivo_bloqueo || (
+                "El certificado no puede imprimirse "
+                + "hasta cancelar el crédito."
+            ),
+            "warning"
+        );
+
+        return;
+    }
+
+    const ventana = abrirVentanaImpresion();
+
+    if (!ventana) return;
+
+    try {
+        const response = await api.get(
+            `/certificados/${certificado.id}/imprimir-directo/`,
+            {
+                responseType: "blob",
+            }
+        );
+
+        mostrarPdfEnImpresion(
+            ventana,
+            response.data
+        );
+    } catch (error) {
+        ventana.close();
+
+        Swal.fire(
+            "Error",
+            obtenerMensajeError(error),
+            "error"
+        );
+    }
+};
 
 
     const seleccionarCertificado = (
@@ -767,6 +848,52 @@ function CertificadosPage() {
             setLoading(false);
         }
     };
+
+    const imprimirVariosDirecto = async () => {
+    if (certificadosSeleccionados.length === 0) {
+        Swal.fire(
+            "Sin selección",
+            "Seleccione al menos un certificado.",
+            "info"
+        );
+
+        return;
+    }
+
+    const ventana = abrirVentanaImpresion();
+
+    if (!ventana) return;
+
+    try {
+        setLoading(true);
+
+        const response = await api.post(
+            "/certificados/imprimir-varios-directo/",
+            {
+                certificado_ids:
+                    certificadosSeleccionados,
+            },
+            {
+                responseType: "blob",
+            }
+        );
+
+        mostrarPdfEnImpresion(
+            ventana,
+            response.data
+        );
+    } catch (error) {
+        ventana.close();
+
+        Swal.fire(
+            "Error",
+            obtenerMensajeError(error),
+            "error"
+        );
+    } finally {
+        setLoading(false);
+    }
+};
 
 
     const libroEdicion = certificadoEditando
@@ -1091,6 +1218,35 @@ function CertificadosPage() {
 
                     <button
                         type="button"
+                        onClick={imprimirVariosDirecto}
+                        disabled={
+                            certificadosSeleccionados.length === 0
+                            || loading
+                        }
+                        className="
+                            h-11
+                            px-5
+                            bg-emerald-500
+                            text-white
+                            rounded-2xl
+                            font-semibold
+                            flex
+                            items-center
+                            justify-center
+                            gap-2
+                            disabled:opacity-50
+                            disabled:cursor-not-allowed
+                            shadow-sm
+                            transition
+                            hover:bg-emerald-600
+                        "
+                    >
+                        <FiPrinter />
+                        Imprimir seleccionados
+                    </button>
+
+                    <button
+                        type="button"
                         onClick={imprimirVariosCertificados}
                         disabled={
                             certificadosSeleccionados.length
@@ -1116,7 +1272,7 @@ function CertificadosPage() {
                         "
                     >
                         <FiPrinter />
-                        Descargar seleccionados
+                       Descargar PowerPoint
 
                         {certificadosSeleccionados.length
                             > 0

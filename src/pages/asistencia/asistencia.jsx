@@ -13,6 +13,7 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Unlock,
 } from "lucide-react";
 
 import {
@@ -22,6 +23,7 @@ import {
   listarAsistencia,
   marcarAsistencia,
   resumenKilometros,
+  habilitarMarcadoAsistencia,
 } from "../../api/asistencia";
 
 import {
@@ -291,11 +293,19 @@ function CalendarioRangoAsistencia({
 }
 
 export default function Asistencia({ userRole }) {
-  const rol = userRole?.toLowerCase();
-  const esAdminAsistencia = rol === "admin" || rol === "administrador";
+  const rol = String(userRole || "")
+    .trim()
+    .toLowerCase();
+
+  const esAdminAsistencia = [
+    "admin",
+    "administrador",
+    "superadmin",
+    "superadministrador",
+  ].includes(rol);
 
   const puedeGestionarAsistencia =
-  rol === "instructor" || rol === "admin" || rol === "administrador";
+    rol === "instructor" || esAdminAsistencia;
 
   const claseBotonKmAzul =
     "rounded-lg bg-blue-50 px-3 py-1.5 text-[12px] font-black text-blue-700 ring-1 ring-blue-100 hover:bg-blue-100 hover:underline cursor-pointer transition";
@@ -826,6 +836,52 @@ const obtenerDetalleKilometraje = (estudiante) => {
     }
   };
 
+
+  const habilitarAsistenciaBloqueada = async (data) => {
+  if (!data?.id || guardando) return;
+
+  const confirmacion = await Swal.fire({
+    icon: "question",
+    title: "¿Habilitar asistencia?",
+    text: "El instructor podrá marcar esta clase aunque la fecha ya haya pasado.",
+    showCancelButton: true,
+    confirmButtonText: "Sí, habilitar",
+    cancelButtonText: "Cancelar",
+    confirmButtonColor: "#2563eb",
+    cancelButtonColor: "#64748b",
+    reverseButtons: true,
+  });
+
+  if (!confirmacion.isConfirmed) return;
+
+  setGuardando(true);
+
+  try {
+    const respuesta = await habilitarMarcadoAsistencia(data.id);
+
+    await cargar(false);
+
+    await Swal.fire({
+      icon: "success",
+      title: "Asistencia habilitada",
+      text:
+        respuesta.message ||
+        "El instructor ya puede marcar esta asistencia.",
+      timer: 1800,
+      showConfirmButton: false,
+    });
+  } catch (e) {
+    mostrarErrorOperacion(
+      "No se pudo habilitar",
+      e?.response?.data?.error ||
+        e?.message ||
+        "No se pudo habilitar la asistencia."
+    );
+  } finally {
+    setGuardando(false);
+  }
+};
+
   const CeldaAsistencia = ({ data, numero }) => {
 
     const puedeMarcarAsistencia = (data) => {
@@ -952,32 +1008,53 @@ const obtenerDetalleKilometraje = (estudiante) => {
     return (
       <td className="px-3 py-4 text-center">
         {puedeMarcarAsistencia(data) ? (
-          <div className="flex items-center justify-center gap-1">
-            <button
-              type="button"
-              title="Marcar presente"
-              onClick={(e) => {
-                e.stopPropagation();
-                setModalKmInicio(data);
-                setKmInicial("");
-              }}
-              className="hover:scale-110 transition-transform cursor-pointer"
-            >
-              <CheckCircle2 className="w-6 h-6 text-gray-300 hover:text-green-500" />
-            </button>
+          <div className="flex flex-col items-center gap-1.5">
+            <div className="flex items-center justify-center gap-1">
+              <button
+                type="button"
+                title="Marcar presente"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setModalKmInicio(data);
+                  setKmInicial("");
+                }}
+                className="cursor-pointer transition-transform hover:scale-110"
+              >
+                <CheckCircle2 className="h-6 w-6 text-gray-300 hover:text-green-500" />
+              </button>
 
-            <button
-              type="button"
-              title="Marcar ausente"
-              onClick={(e) => {
-                e.stopPropagation();
-                confirmarInasistencia(data);
-              }}
-              disabled={guardando}
-              className="hover:scale-110 transition-transform cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <XCircle className="w-6 h-6 text-gray-300 hover:text-red-500" />
-            </button>
+              <button
+                type="button"
+                title="Marcar ausente"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  confirmarInasistencia(data);
+                }}
+                disabled={guardando}
+                className="cursor-pointer transition-transform hover:scale-110 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <XCircle className="h-6 w-6 text-gray-300 hover:text-red-500" />
+              </button>
+            </div>
+
+           {esAdminAsistencia &&
+                data.estado === "pendiente" &&
+                !data.es_futuro &&
+                !data.habilitada_manual && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  habilitarAsistenciaBloqueada(data);
+                }}
+                disabled={guardando}
+                title="Habilitar para que el instructor marque asistencia"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-[10px] font-black text-blue-700 ring-1 ring-blue-100 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Unlock className="h-3.5 w-3.5" />
+                Habilitar
+              </button>
+            )}
           </div>
         ) : (
           <div className="flex flex-col items-center gap-2">
@@ -995,10 +1072,35 @@ const obtenerDetalleKilometraje = (estudiante) => {
               </span>
             )}
 
-            {data.es_hoy && !data.puede_marcar && (
-              <span className={`${claseTextoEstadoPequeno} text-gray-500`}>
-                Bloqueada
-              </span>
+           {data.es_hoy && !data.puede_marcar && (
+            <span className={`${claseTextoEstadoPequeno} text-gray-500`}>
+              Bloqueada
+            </span>
+          )}
+
+          {esAdminAsistencia &&
+            data.estado === "pendiente" &&
+            !data.es_futuro &&
+            !data.habilitada_manual && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  habilitarAsistenciaBloqueada(data);
+                }}
+                disabled={guardando}
+                title="Permitir que el instructor marque esta clase"
+                className="
+                  inline-flex cursor-pointer items-center gap-1
+                  rounded-lg border border-amber-200 bg-amber-50
+                  px-2 py-1 text-[10px] font-black text-amber-700
+                  transition hover:bg-amber-100
+                  disabled:cursor-not-allowed disabled:opacity-50
+                "
+              >
+                <Unlock className="h-3.5 w-3.5" />
+                Habilitar
+              </button>
             )}
           </div>
         )}
@@ -1222,7 +1324,7 @@ const totalClasesKmSeleccionado = detalleKmSeleccionado.filter((item) => {
           </div>
         </div>
 
-        {error && (
+        {/* {error && (
           <div className="mb-5 flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-600">
             <AlertTriangle className="h-5 w-5 shrink-0" />
 
@@ -1236,7 +1338,7 @@ const totalClasesKmSeleccionado = detalleKmSeleccionado.filter((item) => {
               <X className="h-4 w-4" />
             </button>
           </div>
-        )}
+        )} */}
 
         <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative w-full max-w-xl">
