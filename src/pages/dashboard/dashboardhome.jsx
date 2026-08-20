@@ -15,12 +15,17 @@ import {
 } from "react-icons/fa";
 import {
   FiBell,
+  FiTerminal,
   FiChevronDown,
   FiCalendar,
   FiRefreshCw,
   FiDollarSign,
   FiUsers,
 } from "react-icons/fi";
+
+import {
+  useNavigate,
+} from "react-router-dom";
 
 const Chart = lazy(
   () => import("react-apexcharts")
@@ -51,6 +56,10 @@ const escaparHtml = (valor) => {
 
 function DashboardHome() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const esSuperadmin = Boolean(
+    user?.is_superuser
+  );
 
   const [ganancias, setGanancias] = useState([]);
   const [resumen, setResumen] = useState(null);
@@ -364,6 +373,18 @@ const cargarNotificaciones = async () => {
         </div>
 
         <div className="hidden md:flex items-center gap-5">
+            {esSuperadmin && (
+              <button
+                type="button"
+                onClick={() =>
+                  navigate("/dashboard/auditoria")
+                }
+                className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-3xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700"
+                title="Historial de movimientos"
+              >
+                <FiTerminal size={18} />
+              </button>
+            )}
           <button
             type="button"
             onClick={cargarNotificaciones}

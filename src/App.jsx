@@ -367,6 +367,15 @@ function App() {
                         />
 
                         <Route
+                            path="/dashboard/auditoria"
+                            element={
+                                <ProtectedRoute>
+                                    <Dashboard />
+                                </ProtectedRoute>
+                            }
+                        />
+
+                        <Route
                             path="*"
                             element={
                                 <Navigate

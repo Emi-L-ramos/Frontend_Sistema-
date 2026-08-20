@@ -84,7 +84,6 @@ const CertificadosPage = lazy(
     "../certificados/CertificadosPage"
   )
 );
-
 const InstructoresPage = lazy(
   () => import("../instructores/InstructoresPage")
 );
@@ -95,6 +94,10 @@ const VerPlanEstudio = lazy(
 
 const PlanEstudioForm = lazy(
   () => import("../plan_studio/PlanEstudioForm")
+);
+
+const AuditoriaPage = lazy(
+  () => import("../auditoria/AuditoriaPage")
 );
 
 const escaparHtml = (valor) => {
@@ -138,6 +141,7 @@ const obtenerTabDesdeRuta = (
     "/dashboard/notas": "notas",
     "/dashboard/perfiles": "perfil_estudiante",
     "/dashboard/configuraciones": "configuracion",
+    "/dashboard/auditoria": "auditoria",
   };
 
   return tabsPorRuta[rutaNormalizada]
@@ -416,6 +420,13 @@ function Dashboard() {
       case "nuevo_plan":
         if (!esAdmin) return <DashboardHome />;
         return <PlanEstudioForm />;
+
+      case "auditoria":
+        if (!user?.is_superuser) {
+          return <DashboardHome />;
+        }
+
+        return <AuditoriaPage />;
 
       default:
         if (esAdmin) {
