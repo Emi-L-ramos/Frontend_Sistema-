@@ -4,6 +4,7 @@ import api from "../../api/axios";
 import { Image, Upload, Calendar, ChevronLeft, ChevronRight } from "lucide-react";
 import { VscChromeClose } from "react-icons/vsc";
 import Paginacion from "../../components/Paginacion";
+import { useAuth } from "../../context/AuthContext";
 import {
     FaChalkboardTeacher,
     FaUserCheck,
@@ -21,6 +22,13 @@ import {
 const REGISTROS_POR_PAGINA = 25;
 
 function InstructoresPage() {
+    const { user } = useAuth();
+    const esSuperadmin = Boolean(user?.is_superuser);
+   
+    const rol = String(user?.rol || "")
+        .trim()
+        .toLowerCase();
+    const puedeGestionarInstructor =Boolean(user?.is_superuser) ||["admin", "administrador"].includes(rol);
     const [instructores, setInstructores] = useState([]);
     const [loading, setLoading] = useState(true);
     const [modal, setModal] = useState(false);
@@ -415,26 +423,74 @@ const seleccionarFechaCalendario = (fecha) => {
         }
     };
 
-    const eliminarInstructor = async (instructor) => {
-        const confirm = await Swal.fire({
-            title: "¿Eliminar instructor?",
-            text: `Se eliminará a ${instructor.nombre_completo || instructor.nombre}.`,
+        const eliminarInstructor = async (instructor) => {
+        if (!esSuperadmin) {
+            Swal.fire(
+                "Sin permiso",
+                "Solo el superadministrador puede eliminar instructores.",
+                "error"
+            );
+            return;
+        }
+
+        const confirmacion = await Swal.fire({
             icon: "warning",
+            title: "¿Eliminar instructor?",
+            html: `
+                <p>Se eliminará definitivamente a:</p>
+                <p><b>${instructor.nombre_completo || instructor.nombre}</b></p>
+                <p class="mt-2 text-sm text-red-600">
+                    Esta acción no se puede deshacer.
+                </p>
+            `,
+            input: "text",
+            inputLabel: "Escribe ELIMINAR para confirmar",
+            inputPlaceholder: "ELIMINAR",
             showCancelButton: true,
-            confirmButtonText: "Sí, eliminar",
+            confirmButtonText: "Eliminar definitivamente",
             cancelButtonText: "Cancelar",
+            confirmButtonColor: "#dc2626",
+            reverseButtons: true,
+            preConfirm: (valor) => {
+                if (
+                    String(valor || "")
+                        .trim()
+                        .toUpperCase() !== "ELIMINAR"
+                ) {
+                    Swal.showValidationMessage(
+                        "Debes escribir exactamente ELIMINAR."
+                    );
+                    return false;
+                }
+
+                return true;
+            },
         });
 
-        if (!confirm.isConfirmed) return;
+        if (!confirmacion.isConfirmed) {
+            return;
+        }
 
         try {
-            await api.delete(`/instructores/${instructor.id}/`);
+            const respuesta = await api.delete(
+                `/instructores/${instructor.id}/`
+            );
 
-            Swal.fire("Eliminado", "Instructor eliminado correctamente.", "success");
+            await Swal.fire(
+                "Instructor eliminado",
+                respuesta.data?.message ||
+                    "Instructor eliminado correctamente.",
+                "success"
+            );
+
             cargarInstructores();
-
         } catch (error) {
-            Swal.fire("Error", "No se pudo eliminar el instructor.", "error");
+            Swal.fire(
+                "No se pudo eliminar",
+                error.response?.data?.error ||
+                    "No se pudo eliminar el instructor.",
+                "error"
+            );
         }
     };
 
@@ -479,6 +535,54 @@ const seleccionarFechaCalendario = (fecha) => {
             Swal.fire(
                 "Error",
                 "No se pudo desactivar el instructor.",
+                "error"
+            );
+        }
+    };
+
+        const reactivarInstructor = async (instructor) => {
+        if (!puedeGestionarInstructor) {
+            Swal.fire(
+                "Sin permiso",
+                "Solo Administración o Superadministración puede reactivar instructores.",
+                "error"
+            );
+            return;
+        }
+
+        const confirmacion = await Swal.fire({
+            title: "¿Reactivar instructor?",
+            text: `${instructor.nombre_completo} podrá iniciar sesión y recibir asignaciones nuevamente.`,
+            icon: "question",
+            showCancelButton: true,
+            confirmButtonText: "Sí, reactivar",
+            cancelButtonText: "Cancelar",
+            confirmButtonColor: "#059669",
+            reverseButtons: true,
+        });
+
+        if (!confirmacion.isConfirmed) {
+            return;
+        }
+
+        try {
+            const respuesta = await api.post(
+                `/instructores/${instructor.id}/reactivar/`
+            );
+
+            await Swal.fire(
+                "Instructor reactivado",
+                respuesta.data?.message ||
+                    "El instructor fue reactivado correctamente.",
+                "success"
+            );
+
+            cargarInstructores();
+        } catch (error) {
+            Swal.fire(
+                "No se pudo reactivar",
+                error.response?.data?.error ||
+                    "Ocurrió un error al reactivar el instructor.",
                 "error"
             );
         }
@@ -784,17 +888,39 @@ const seleccionarFechaCalendario = (fecha) => {
                                                             Editar
                                                         </button>
 
-                                                        {esInstructorActivo(inst) && (
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => desactivarInstructor(inst)}
-                                                                title="Desactivar instructor"
-                                                                className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl bg-orange-50 px-4 text-sm font-black text-orange-600 ring-1 ring-orange-100 transition hover:-translate-y-0.5 hover:bg-orange-100 hover:cursor-pointer"
-                                                            >
-                                                                <FaUserSlash className="text-sm" />
-                                                                Desactivar
-                                                            </button>
-                                                        )}
+                                                       {puedeGestionarInstructor &&
+                                                            (esInstructorActivo(inst) ? (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => desactivarInstructor(inst)}
+                                                                    title="Desactivar instructor"
+                                                                    className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl bg-orange-50 px-4 text-sm font-black text-orange-600 ring-1 ring-orange-100 transition hover:-translate-y-0.5 hover:bg-orange-100 hover:cursor-pointer"
+                                                                >
+                                                                    <FaUserSlash className="text-sm" />
+                                                                    Desactivar
+                                                                </button>
+                                                            ) : (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => reactivarInstructor(inst)}
+                                                                    title="Reactivar instructor"
+                                                                    className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl bg-emerald-50 px-4 text-sm font-black text-emerald-700 ring-1 ring-emerald-100 transition hover:-translate-y-0.5 hover:bg-emerald-100 hover:cursor-pointer"
+                                                                >
+                                                                    <FaUserCheck className="text-sm" />
+                                                                    Reactivar
+                                                                </button>
+                                                            ))}
+
+                                                            {esSuperadmin && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => eliminarInstructor(inst)}
+                                                                    title="Eliminar instructor definitivamente"
+                                                                    className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-red-50 text-red-600 ring-1 ring-red-100 transition hover:-translate-y-0.5 hover:bg-red-100 hover:cursor-pointer"
+                                                                >
+                                                                    <FaTrashAlt className="text-sm" />
+                                                                </button>
+                                                            )}
                                                     </div>
                                                 </td>
                                             </tr>
@@ -1125,94 +1251,94 @@ const seleccionarFechaCalendario = (fecha) => {
                             )}
 
                             {calendarioActivo && (
-    <div className="fixed inset-0 z-[999] bg-black/40 backdrop-blur-sm flex items-center justify-center px-4">
-        <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden">
-            <div className="bg-gradient-to-r from-green-600 to-emerald-600 px-5 py-4 flex items-center justify-between">
-                <button
-                    type="button"
-                    onClick={() => cambiarMes(-1)}
-                    className="text-white/80 hover:text-white p-2 rounded-xl hover:bg-white/20 transition"
-                >
-                    <ChevronLeft className="w-5 h-5" />
-                </button>
+                                <div className="fixed inset-0 z-[999] bg-black/40 backdrop-blur-sm flex items-center justify-center px-4">
+                                    <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden">
+                                        <div className="bg-gradient-to-r from-green-600 to-emerald-600 px-5 py-4 flex items-center justify-between">
+                                            <button
+                                                type="button"
+                                                onClick={() => cambiarMes(-1)}
+                                                className="text-white/80 hover:text-white p-2 rounded-xl hover:bg-white/20 transition"
+                                            >
+                                                <ChevronLeft className="w-5 h-5" />
+                                            </button>
 
-                <div className="text-center">
-                    <p className="text-white font-bold text-lg">
-                        {meses[mesActual.getMonth()]} {mesActual.getFullYear()}
-                    </p>
-                    <p className="text-xs text-green-100">
-                        {calendarioActivo === "ingreso"
-                            ? "Seleccionar fecha de ingreso"
-                            : "Seleccionar fecha de salida"}
-                    </p>
-                </div>
+                                            <div className="text-center">
+                                                <p className="text-white font-bold text-lg">
+                                                    {meses[mesActual.getMonth()]} {mesActual.getFullYear()}
+                                                </p>
+                                                <p className="text-xs text-green-100">
+                                                    {calendarioActivo === "ingreso"
+                                                        ? "Seleccionar fecha de ingreso"
+                                                        : "Seleccionar fecha de salida"}
+                                                </p>
+                                            </div>
 
-                <button
-                    type="button"
-                    onClick={() => cambiarMes(1)}
-                    className="text-white/80 hover:text-white p-2 rounded-xl hover:bg-white/20 transition"
-                >
-                    <ChevronRight className="w-5 h-5" />
-                </button>
-            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => cambiarMes(1)}
+                                                className="text-white/80 hover:text-white p-2 rounded-xl hover:bg-white/20 transition"
+                                            >
+                                                <ChevronRight className="w-5 h-5" />
+                                            </button>
+                                        </div>
 
-            <div className="p-5">
-                <div className="grid grid-cols-7 gap-1 mb-2">
-                    {diasSemana.map((dia, idx) => (
-                        <div
-                            key={idx}
-                            className="text-center text-xs font-bold text-gray-500 py-2"
-                        >
-                            {dia}
-                        </div>
-                    ))}
-                </div>
+                                        <div className="p-5">
+                                            <div className="grid grid-cols-7 gap-1 mb-2">
+                                                {diasSemana.map((dia, idx) => (
+                                                    <div
+                                                        key={idx}
+                                                        className="text-center text-xs font-bold text-gray-500 py-2"
+                                                    >
+                                                        {dia}
+                                                    </div>
+                                                ))}
+                                            </div>
 
-                <div className="grid grid-cols-7 gap-1">
-                    {obtenerDiasMes(mesActual).map((dia, idx) => {
-                        const year = dia.fecha.getFullYear();
-                        const month = String(dia.fecha.getMonth() + 1).padStart(2, "0");
-                        const day = String(dia.fecha.getDate()).padStart(2, "0");
-                        const fechaStr = `${year}-${month}-${day}`;
+                                            <div className="grid grid-cols-7 gap-1">
+                                                {obtenerDiasMes(mesActual).map((dia, idx) => {
+                                                    const year = dia.fecha.getFullYear();
+                                                    const month = String(dia.fecha.getMonth() + 1).padStart(2, "0");
+                                                    const day = String(dia.fecha.getDate()).padStart(2, "0");
+                                                    const fechaStr = `${year}-${month}-${day}`;
 
-                        const fechaSeleccionada =
-                            calendarioActivo === "ingreso"
-                                ? form.fecha_ingreso
-                                : form.fecha_salida;
+                                                    const fechaSeleccionada =
+                                                        calendarioActivo === "ingreso"
+                                                            ? form.fecha_ingreso
+                                                            : form.fecha_salida;
 
-                        const esSeleccionada = fechaStr === fechaSeleccionada;
+                                                    const esSeleccionada = fechaStr === fechaSeleccionada;
 
-                        return (
-                            <button
-                                key={idx}
-                                type="button"
-                                onClick={() => seleccionarFechaCalendario(dia.fecha)}
-                                className={`
-                                    h-11 rounded-xl text-sm font-semibold transition-all duration-200
-                                    ${!dia.isCurrentMonth ? "text-gray-300" : "text-gray-700"}
-                                    ${esSeleccionada ? "bg-gradient-to-r from-green-600 to-emerald-600 text-white shadow-md scale-105" : ""}
-                                    ${!esSeleccionada && dia.isCurrentMonth ? "hover:bg-green-100 hover:scale-105 cursor-pointer" : ""}
-                                `}
-                            >
-                                {dia.day}
-                            </button>
-                        );
-                    })}
-                </div>
+                                                    return (
+                                                        <button
+                                                            key={idx}
+                                                            type="button"
+                                                            onClick={() => seleccionarFechaCalendario(dia.fecha)}
+                                                            className={`
+                                                                h-11 rounded-xl text-sm font-semibold transition-all duration-200
+                                                                ${!dia.isCurrentMonth ? "text-gray-300" : "text-gray-700"}
+                                                                ${esSeleccionada ? "bg-gradient-to-r from-green-600 to-emerald-600 text-white shadow-md scale-105" : ""}
+                                                                ${!esSeleccionada && dia.isCurrentMonth ? "hover:bg-green-100 hover:scale-105 cursor-pointer" : ""}
+                                                            `}
+                                                        >
+                                                            {dia.day}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
 
-                <div className="flex justify-end mt-5">
-                    <button
-                        type="button"
-                        onClick={() => setCalendarioActivo(null)}
-                        className="px-4 py-2 rounded-xl bg-gray-100 text-gray-700 text-sm font-semibold hover:bg-gray-200 transition"
-                    >
-                        Cerrar
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-)}
+                                            <div className="flex justify-end mt-5">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setCalendarioActivo(null)}
+                                                    className="px-4 py-2 rounded-xl bg-gray-100 text-gray-700 text-sm font-semibold hover:bg-gray-200 transition"
+                                                >
+                                                    Cerrar
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
 
                             <div className="flex justify-end gap-3 pt-4">
                                 <button

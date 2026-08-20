@@ -10,6 +10,7 @@ import Swal from "sweetalert2";
 import api from "../../api/axios";
 import MatriculaForm from "../../components/matriculaForm";
 import Paginacion from "../../components/Paginacion";
+import { useAuth } from "../../context/AuthContext";
 
 const escaparHtml = (valor) => {
     return String(valor ?? "").replace(
@@ -31,6 +32,8 @@ const escaparHtml = (valor) => {
 const REGISTROS_POR_PAGINA = 25;
 
 function MatriculaPage() {
+    const { user } = useAuth();
+    const esSuperadmin = Boolean(user?.is_superuser);
     const [showModal, setShowModal] = useState(false);
     const [search, setSearch] = useState("");
     const [data, setData] = useState([]);
@@ -159,7 +162,7 @@ function MatriculaPage() {
                     <style>
                         @page {
                             size: A4;
-                            margin: 15mm;
+                            margin: 12mm 15mm;
                         }
 
                         html,
@@ -245,37 +248,55 @@ function MatriculaPage() {
 
                         footer {
                             position: fixed;
-                            left: 0;
-                            right: 0;
-                            bottom: 0;
+                            left: 15mm;
+                            right: 15mm;
+                            bottom: 10mm;
                             z-index: 10;
+                            width: auto;
                             background: #fff;
                             font-size: 11px;
                             page-break-inside: avoid;
                             break-inside: avoid;
                         }
+
+                        .nota-curso {
+                            display: inline-block;
+                            margin: 2px 0 0;
+                            padding: 2px 5px;
+                            background-color: yellow;
+                            font-weight: bold;
+                        }
+
                        .p{
                             background-color: yellow;
                             width: 520px;
                             height: 20px;
                         }
 
-                        .footer-nota {
-                            line-height: 1.25;
+                       .footer-nota {
+                            width: 150mm;
+                            margin: 0 auto;
+                            text-align: left;
+                            font-size: 9px;
+                            line-height: 1.2;
                         }
 
-                        .pie-pagina {
-                            margin-top: 7px;
+                       .pie-pagina {
+                            width: 150mm;
+                            margin: 7px auto 0;
                             text-align: center;
                             border-top: 2px solid #333;
-                            padding-top: 6px;
-                            font-size: 11px;
+                            padding-top: 4px;
+                            font-size: 9px;
+                            line-height: 1.2;
                         }
 
-                        @media print {
+                       @media print {
                             footer {
                                 position: fixed;
-                                bottom: 0;
+                                left: 15mm;
+                                right: 15mm;
+                                bottom: 10mm;
                             }
                         }
 
@@ -450,22 +471,23 @@ function MatriculaPage() {
                         </div>
                     </div>
 
-                    <footer> 
+                    <section class="notas-matricula">
+                        <strong>NOTA:</strong><br>
+                        1- NO SE ACEPTA DEVOLUCIONES.<br>
+                        2- TIENE 15 DÍAS PARA LA GESTIÓN DE LA LICENCIA.<br>
+                        3- AUSENCIA ES CLASE DADA.<br>
+                        4- UNA VEZ INICIADO EL CURSO, 30 DÍAS DE AUSENCIA
+                        SE CONSIDERA CURSO DADO.
+                    </section>
 
-                        <div class="footer-nota">
-                            <strong>NOTA:</strong><br>
-                            1- NO SE ACEPTA DEVOLUCIONES.<br>
-                            2- TIENE 15 DÍAS PARA GESTIÓN DE LICENCIA.<br>
-                            3- AUSENCIA INJUSTIFICADA ES CLASE DADA.
-                            <p class="p"> UNA VEZ INICIA EL CURSO 30 DIAS DE USENCIA ES CURSO DADO <p/>
-                        </div>
+                    <footer>
+                        
 
                         <div class="pie-pagina">
                             <strong>ESCUELA DE MANEJO EL CACIQUE ADIACT</strong><br>
-                            Gasolinera UNO Sutiava 1 cuadra al norte y ½ c. oeste. Teléfono: 2315 - 2568
+                            Gasolinera UNO Sutiava 1 cuadra al norte y ½ c. oeste.
+                            Teléfono: 2315 - 2568
                         </div>
-                        
-                    
                     </footer>
 
 
@@ -645,6 +667,71 @@ function MatriculaPage() {
     );
 
     const totalResultados = totalRegistros;
+
+        const eliminarMatricula = async (matricula) => {
+        const nombre = `${matricula.estudiante_nombre || ""} ${
+            matricula.estudiante_apellido || ""
+        }`.trim() || "este estudiante";
+
+        const confirmacion = await Swal.fire({
+            icon: "warning",
+            title: "¿Eliminar matrícula?",
+            html: `
+                <p>Se eliminará la matrícula de <b>${nombre}</b>.</p>
+                <p class="mt-2 text-sm text-red-600">
+                    También se eliminarán sus recibos o solvencias asociados.
+                </p>
+            `,
+            input: "text",
+            inputLabel: 'Escribe ELIMINAR para confirmar',
+            inputPlaceholder: "ELIMINAR",
+            showCancelButton: true,
+            confirmButtonText: "Eliminar matrícula",
+            cancelButtonText: "Cancelar",
+            confirmButtonColor: "#dc2626",
+            reverseButtons: true,
+            preConfirm: (valor) => {
+                if (String(valor || "").trim().toUpperCase() !== "ELIMINAR") {
+                    Swal.showValidationMessage(
+                        'Debes escribir exactamente ELIMINAR.'
+                    );
+                    return false;
+                }
+
+                return true;
+            },
+        });
+
+        if (!confirmacion.isConfirmed) {
+            return;
+        }
+
+        try {
+            const respuesta = await api.delete(
+                `/matricula/${matricula.id}/`
+            );
+
+            await Swal.fire({
+                icon: "success",
+                title: "Matrícula eliminada",
+                text:
+                    respuesta.data?.message ||
+                    "La matrícula fue eliminada correctamente.",
+                timer: 1800,
+                showConfirmButton: false,
+            });
+
+            fetchMatriculas();
+            fetchResumen();
+        } catch (error) {
+            Swal.fire(
+                "No se pudo eliminar",
+                error.response?.data?.error ||
+                    "Ocurrió un error al eliminar la matrícula.",
+                "error"
+            );
+        }
+    };
 
     return (
         <div className="w-full max-w-full min-w-0 overflow-hidden bg-[#f6f8fc] px-4 py-5">
@@ -896,15 +983,16 @@ function MatriculaPage() {
 
                                                 <td className="px-4 py-4">
                                                     <div className="flex items-center justify-center gap-2">
-                                                       {/*<button
-                                                            onClick={() => eliminarMatricula(item.id)}
-                                                            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-red-50 text-red-600 ring-1 ring-red-100 transition hover:-translate-y-0.5 hover:bg-red-100 hover:cursor-pointer"
-                                                            title="Eliminar"
-                                                        >
-                                                            <RiDeleteBinLine className="text-xl" />
-                                                        </button>
-                                                        */}
-
+                                                      {esSuperadmin && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => eliminarMatricula(item)}
+                                                                className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-red-50 text-red-600 ring-1 ring-red-100 transition hover:-translate-y-0.5 hover:bg-red-100 hover:cursor-pointer"
+                                                                title="Eliminar matrícula"
+                                                            >
+                                                                <RiDeleteBinLine className="text-xl" />
+                                                            </button>
+                                                        )}
                                                         <button
                                                             onClick={() => {
                                                                 setEditData(item);

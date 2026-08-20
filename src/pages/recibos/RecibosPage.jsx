@@ -7,6 +7,7 @@ import {
     FiFileText,
     FiTrendingUp,
     FiCreditCard,
+    FiTrash2,
 } from "react-icons/fi";
 import { CiEdit, CiSearch } from "react-icons/ci";
 import Swal from "sweetalert2";
@@ -14,6 +15,7 @@ import RecibosForm from "../../components/RecibosForm";
 import { FiX } from "react-icons/fi";
 import api from "../../api/axios";
 import Paginacion from "../../components/Paginacion";
+import { useAuth } from "../../context/AuthContext";
 
 const obtenerMontoReal = (valor) =>
     Number(valor || 0);
@@ -27,6 +29,8 @@ const formatearDinero = (valor) =>
 const REGISTROS_POR_PAGINA = 25;
 
 function RecibosPage() {
+    const { user } = useAuth();
+    const esSuperadmin = Boolean(user?.is_superuser);
     const [recibos, setRecibos] = useState([]);
     const [busqueda, setBusqueda] = useState("");
     const [editData, setEditData] = useState(null);
@@ -146,10 +150,75 @@ function RecibosPage() {
     const obtenerEstado = (r) => {
         const tipo = r.tipo_pago || "";
         if (tipo === "completo") return "Completo";
-        if (tipo === "beneficio") return "Beneficio";
+        if (tipo === "descuento") return "Descuento";
         if (tipo === "anticipo") return "Anticipo";
         if (tipo === "credito") return "Crédito";
         return "Pendiente";
+    };
+
+        const eliminarRecibo = async (recibo) => {
+        const identificador =
+            recibo.numero_recibo ||
+            obtenerEstado(recibo);
+
+        const confirmacion = await Swal.fire({
+            icon: "warning",
+            title: "¿Eliminar recibo?",
+            html: `
+                <p>Se eliminará el recibo <b>${identificador}</b>.</p>
+                <p class="mt-2 text-sm text-red-600">
+                    Esta acción no se puede deshacer.
+                </p>
+            `,
+            input: "text",
+            inputLabel: 'Escribe ELIMINAR para confirmar',
+            inputPlaceholder: "ELIMINAR",
+            showCancelButton: true,
+            confirmButtonText: "Eliminar recibo",
+            cancelButtonText: "Cancelar",
+            confirmButtonColor: "#dc2626",
+            reverseButtons: true,
+            preConfirm: (valor) => {
+                if (String(valor || "").trim().toUpperCase() !== "ELIMINAR") {
+                    Swal.showValidationMessage(
+                        'Debes escribir exactamente ELIMINAR.'
+                    );
+                    return false;
+                }
+
+                return true;
+            },
+        });
+
+        if (!confirmacion.isConfirmed) {
+            return;
+        }
+
+        try {
+            const respuesta = await api.delete(
+                `/recibo/${recibo.id}/`
+            );
+
+            await Swal.fire({
+                icon: "success",
+                title: "Recibo eliminado",
+                text:
+                    respuesta.data?.message ||
+                    "El recibo fue eliminado correctamente.",
+                timer: 1800,
+                showConfirmButton: false,
+            });
+
+            fetchRecibos();
+            fetchResumen();
+        } catch (error) {
+            Swal.fire(
+                "No se pudo eliminar",
+                error.response?.data?.error ||
+                    "Ocurrió un error al eliminar el recibo.",
+                "error"
+            );
+        }
     };
 
     return (
@@ -378,7 +447,7 @@ function RecibosPage() {
                                                     className={`inline-flex rounded-full px-3 py-1.5 text-xs font-black ring-1 ${
                                                         obtenerEstado(r) === "Completo"
                                                             ? "bg-emerald-50 text-emerald-700 ring-emerald-100"
-                                                            : obtenerEstado(r) === "Beneficio"
+                                                            : obtenerEstado(r) === "Descuento"
                                                             ? "bg-purple-50 text-purple-700 ring-purple-100"
                                                             : obtenerEstado(r) === "Anticipo"
                                                             ? "bg-amber-50 text-amber-700 ring-amber-100"
@@ -407,6 +476,17 @@ function RecibosPage() {
                                                 >
                                                     <CiEdit className="h-5 w-5" />
                                                 </button>
+
+                                                {esSuperadmin && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => eliminarRecibo(r)}
+                                                        className="ml-2 inline-flex items-center justify-center rounded-lg border border-red-100 bg-red-50 p-2 text-red-600 transition hover:bg-red-100"
+                                                        title="Eliminar recibo"
+                                                    >
+                                                        <FiTrash2 className="h-5 w-5" />
+                                                    </button>
+                                                )}
                                             </td>
                                         </tr>
                                     ))

@@ -1,5 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  MoreVertical,
+  ShieldAlert,
+  X,
+  Ban,
+  UnlockKeyhole,
+  ScanSearch,
+  Wrench,
+  History,
+  Trash2,
+  Layers3,
+} from "lucide-react";
+import Swal from "sweetalert2";
 import {
   FaCalendarAlt,
   FaCalendarCheck,
@@ -12,6 +26,15 @@ import {
   FaFilter,
 } from "react-icons/fa";
 import { listarCitas, citasDeHoy, listarInstructores } from "../../api/calendario";
+import {
+  cancelarBloqueSuperadmin,
+  eliminarBloqueSuperadmin,
+  eliminarCitaSuperadmin,
+  forzarDisponibilidadSuperadmin,
+  detectarConflictosSuperadmin,
+  repararEstadoCitaSuperadmin,
+  obtenerHistorialCitaSuperadmin,
+} from "../../api/calendarioSuperadmin";
 import CalendarioForm from "../../components/calendarioForm.jsx";
 import CalendarioEditarForm from "../../components/calendarioEditarForm.jsx";
 import ModalExamenManual from "../../components/ModalExamenManual.jsx";
@@ -79,6 +102,7 @@ export default function Calendario() {
 
   const rol = String(user?.rol || "").toLowerCase();
   const esAdmin = rol === "admin";
+  const esSuperadmin = Boolean(user?.is_superuser);
   const esInstructor = rol === "instructor";
   const esEstudiante = rol === "estudiante";
 
@@ -103,6 +127,8 @@ export default function Calendario() {
   const [modalResultadoExamen, setModalResultadoExamen] = useState(false);
   const [modalEditar, setModalEditar] = useState(false);
   const [citaSeleccionada, setCitaSeleccionada] = useState(null);
+  const [modalSuperadmin, setModalSuperadmin] = useState(false);
+  const [citaSuperadmin, setCitaSuperadmin] = useState(null);
 
   const cargar = async () => {
     const mes = `${vy}-${String(
@@ -159,6 +185,148 @@ export default function Calendario() {
         .catch(() => {});
     }
   }, [esInstructor]);
+
+  const ejecutarAccionSuperadmin = async (accion, cita) => {
+    setModalSuperadmin(false);
+
+    try {
+      if (accion === "cancelar_bloque") {
+        const confirmar = await Swal.fire({
+          title: "¿Cancelar bloque?",
+          text: "Se cancelaran las clases pendientes de esta matri­cula. El historial se conservara¡.",
+          icon: "warning",
+          showCancelButton: true,
+          confirmButtonText: "Si­, cancelar bloque",
+          cancelButtonText: "Volver",
+        });
+        if (!confirmar.isConfirmed) return;
+        const resultado = await cancelarBloqueSuperadmin(cita.id);
+        await Swal.fire("Bloque cancelado", resultado.message, "success");
+        cargar();
+        return;
+      }
+
+      if (accion === "eliminar_bloque" || accion === "eliminar_cita") {
+        const esBloque = accion === "eliminar_bloque";
+        const confirmar = await Swal.fire({
+          title: esBloque ? "Eliminar bloque completo" : "Eliminar cita individual",
+          text: esBloque
+            ? "Esta accion eliminara¡ todas las clases regulares de la matra­cula y sus datos relacionados."
+            : "Esta accion eliminara¡ la cita y sus datos relacionados.",
+          input: "text",
+          inputPlaceholder: "Escribe ELIMINAR",
+          icon: "warning",
+          showCancelButton: true,
+          confirmButtonColor: "#dc2626",
+          confirmButtonText: "Eliminar",
+          cancelButtonText: "Cancelar",
+          inputValidator: (valor) => (
+            String(valor || "").trim().toUpperCase() === "ELIMINAR"
+              ? undefined
+              : "Debes escribir ELIMINAR para continuar."
+          ),
+        });
+        if (!confirmar.isConfirmed) return;
+        const resultado = esBloque
+          ? await eliminarBloqueSuperadmin(cita.id)
+          : await eliminarCitaSuperadmin(cita.id);
+        await Swal.fire("Eliminado", resultado.message, "success");
+        cargar();
+        return;
+      }
+
+      if (accion === "forzar_disponibilidad") {
+        const confirmar = await Swal.fire({
+          title: "Forzar disponibilidad",
+          text: "La cita se cancelara¡ para liberar el horario del instructor.",
+          input: "textarea",
+          inputLabel: "Motivo obligatorio",
+          inputPlaceholder: "Describe por quÃ© se debe liberar este horario",
+          icon: "warning",
+          showCancelButton: true,
+          confirmButtonText: "Liberar horario",
+          cancelButtonText: "Cancelar",
+          inputValidator: (valor) => !String(valor || "").trim() && "El motivo es obligatorio.",
+        });
+        if (!confirmar.isConfirmed) return;
+        const resultado = await forzarDisponibilidadSuperadmin(cita.id, confirmar.value);
+        await Swal.fire("Horario liberado", resultado.message, "success");
+        cargar();
+        return;
+      }
+
+      if (accion === "reparar_estado") {
+        const estado = await Swal.fire({
+          title: "Reparar estado de clase",
+          input: "select",
+          inputOptions: {
+            pendiente: "Pendiente",
+            completada: "Completada",
+            inasistencia: "Inasistencia",
+            reprogramada: "Reprogramada",
+            cancelada: "Cancelada",
+          },
+          inputValue: cita.estado || "pendiente",
+          showCancelButton: true,
+          confirmButtonText: "Continuar",
+          cancelButtonText: "Cancelar",
+        });
+        if (!estado.isConfirmed) return;
+
+        const motivo = await Swal.fire({
+          title: "Motivo de reparacion",
+          input: "textarea",
+          inputPlaceholder: "Explica por que se corrige el estado",
+          showCancelButton: true,
+          confirmButtonText: "Guardar estado",
+          cancelButtonText: "Cancelar",
+          inputValidator: (valor) => !String(valor || "").trim() && "El motivo es obligatorio.",
+        });
+        if (!motivo.isConfirmed) return;
+        const resultado = await repararEstadoCitaSuperadmin(cita.id, estado.value, motivo.value);
+        await Swal.fire("Estado actualizado", resultado.message, "success");
+        cargar();
+        return;
+      }
+
+      if (accion === "conflictos") {
+        const resultado = await detectarConflictosSuperadmin(cita.id);
+        const texto = resultado.cantidad
+          ? resultado.conflictos.map((conflicto) => (
+              `${conflicto.tipos.join(" y ")}: ${conflicto.cita.estudiante} Â· ` +
+              `${conflicto.cita.hora_inicio}-${conflicto.cita.hora_fin}`
+            )).join("\n")
+          : "No se detectaron conflictos para esta cita.";
+        await Swal.fire({
+          title: "Conflictos del calendario",
+          text: texto,
+          icon: resultado.cantidad ? "warning" : "success",
+        });
+        return;
+      }
+
+      if (accion === "historial") {
+        const resultado = await obtenerHistorialCitaSuperadmin(cita.id);
+        const texto = resultado.results?.length
+          ? resultado.results.map((item) => (
+              `${new Date(item.fecha).toLocaleString("es-NI")} Â· ` +
+              `${item.usuario}: ${item.accion}`
+            )).join("\n")
+          : "No hay cambios avanzados registrados para esta cita.";
+        await Swal.fire({
+          title: "Historial de cambios",
+          text: texto,
+          icon: "info",
+        });
+      }
+    } catch (error) {
+      await Swal.fire(
+        "No se pudo completar la accion",
+        error.message || "Ocurrio un error inesperado.",
+        "error"
+      );
+    }
+  };
 
   const cells = useMemo(() => buildMonthCells(vy, vm), [vy, vm]);
   const citasFiltradas = useMemo(
@@ -301,7 +469,7 @@ export default function Calendario() {
                 </h1>
 
                 <p className="mt-2 text-base text-slate-500">
-                  Consulta de clases, horarios y exámenes asignados.
+                  Consulta de clases, horarios y exÃ¡menes asignados.
                 </p>
               </div>
             </div>
@@ -382,7 +550,7 @@ export default function Calendario() {
 
                   <div>
                     <p className="text-base font-bold text-slate-600">
-                      Exámenes próximos
+                      Examenes proximos
                     </p>
 
                     <p className="mt-2 text-4xl font-black text-violet-600">
@@ -390,7 +558,7 @@ export default function Calendario() {
                     </p>
 
                     <p className="mt-2 text-sm font-medium text-slate-500">
-                      Programados en los próximos 7 días
+                      Programados en los proximos 7 di­as
                     </p>
                   </div>
                 </div>
@@ -408,7 +576,7 @@ export default function Calendario() {
                 <FaGraduationCap className="text-amber-700" />
 
                 <h3 className="text-sm font-black text-amber-800">
-                  Exámenes próximos en los siguientes 7 días
+                  Examenes proximos en los siguientes 7 dÃ­ias
                 </h3>
               </div>
 
@@ -445,7 +613,7 @@ export default function Calendario() {
                       </span>
 
                       <span className="font-semibold text-amber-700">
-                        {ex.hora_inicio?.slice(0, 5)} — {ex.hora_fin?.slice(0, 5)}
+                        {ex.hora_inicio?.slice(0, 5)} â€” {ex.hora_fin?.slice(0, 5)}
                       </span>
                     </li>
                   );
@@ -571,7 +739,7 @@ export default function Calendario() {
 
                           {extra > 0 && (
                             <div className="text-[11px] font-black text-slate-400">
-                              +{extra} más
+                              +{extra} mas
                             </div>
                           )}
                         </div>
@@ -814,7 +982,7 @@ export default function Calendario() {
 
                   <div>
                     <p className="text-base font-bold text-slate-600">
-                      Exámenes programados
+                      Examenes programados
                     </p>
 
                     <p className="mt-2 text-4xl font-black text-violet-600">
@@ -822,7 +990,7 @@ export default function Calendario() {
                     </p>
 
                     <p className="mt-2 text-sm font-medium text-slate-500">
-                      Exámenes pendientes o próximos
+                      Examenes pendientes o proximos
                     </p>
                   </div>
                 </div>
@@ -840,7 +1008,7 @@ export default function Calendario() {
                 <FaGraduationCap className="text-amber-700" />
 
                 <h3 className="text-sm font-black text-amber-800">
-                  Exámenes próximos en los siguientes 7 días
+                  Examenes proximos en los siguientes 7 dí­as
                 </h3>
               </div>
 
@@ -877,7 +1045,7 @@ export default function Calendario() {
                       </span>
 
                       <span className="font-semibold text-amber-700">
-                        {ex.hora_inicio?.slice(0, 5)} — {ex.hora_fin?.slice(0, 5)}
+                        {ex.hora_inicio?.slice(0, 5)} â€” {ex.hora_fin?.slice(0, 5)}
                       </span>
 
                       <span className="text-xs font-medium text-amber-600">
@@ -1005,14 +1173,14 @@ export default function Calendario() {
                               }`}
                             >
                               {a.es_examen
-                                ? `Examen · ${a.hora_inicio?.slice(0, 5)}`
-                                : `Clase ${a.numero_clase} · ${a.hora_inicio?.slice(0, 5)}`}
+                                ? `Examen a· ${a.hora_inicio?.slice(0, 5)}`
+                                : `Clase ${a.numero_clase} Â· ${a.hora_inicio?.slice(0, 5)}`}
                             </div>
                           ))}
 
                           {extra > 0 && (
                             <div className="text-[11px] font-black text-slate-400">
-                              +{extra} más
+                              +{extra} mas
                             </div>
                           )}
                         </div>
@@ -1038,7 +1206,7 @@ export default function Calendario() {
                             day: "numeric",
                             month: "long",
                           })}`
-                        : "Mis próximas actividades"}
+                        : "Mis proximas actividades"}
                     </h2>
 
                     <p className="mt-1 text-sm font-medium text-slate-500">
@@ -1123,7 +1291,7 @@ export default function Calendario() {
               </h1>
 
               <p className="mt-2 text-base text-slate-500">
-                Asignación de horarios y estudiantes
+                AsignaciÃ³n de horarios y estudiantes
               </p>
             </div>
           </div>
@@ -1135,7 +1303,7 @@ export default function Calendario() {
               className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-8 text-sm font-black text-white shadow-lg shadow-emerald-600/25 transition-all duration-300 hover:-translate-y-0.5 hover:bg-emerald-700 hover:shadow-emerald-600/35 md:w-auto"
             >
               <FaPlus className="text-sm transition-transform duration-300 group-hover:rotate-90" />
-              Nueva Asignación
+              Nueva Asignacion
             </button>
           )}
         </div>
@@ -1232,7 +1400,7 @@ export default function Calendario() {
               <FaGraduationCap className="text-amber-700" />
 
               <h3 className="text-sm font-black text-amber-800">
-                Exámenes próximos en los siguientes 7 días
+                ExÃ¡menes prÃ³ximos en los siguientes 7 dÃ­as
               </h3>
             </div>
 
@@ -1269,7 +1437,7 @@ export default function Calendario() {
                     </span>
 
                     <span className="font-semibold text-amber-700">
-                      {ex.hora_inicio?.slice(0, 5)} — {ex.hora_fin?.slice(0, 5)}
+                      {ex.hora_inicio?.slice(0, 5)} â€” {ex.hora_fin?.slice(0, 5)}
                     </span>
 
                     <span className="text-xs font-medium text-amber-600">
@@ -1325,7 +1493,7 @@ export default function Calendario() {
                 onChange={(e) =>
                   setBusquedaEstudiante(e.target.value)
                 }
-                placeholder="Nombre o cédula"
+                placeholder="Nombre o cÃ©dula"
                 className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 pr-11 text-sm font-semibold text-slate-700 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-4 focus:ring-blue-100"
               />
 
@@ -1336,9 +1504,9 @@ export default function Calendario() {
                     setBusquedaEstudiante("")
                   }
                   className="absolute right-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-slate-100 text-lg font-bold text-slate-500 hover:bg-slate-200"
-                  aria-label="Limpiar búsqueda"
+                  aria-label="Limpiar bÃºsqueda"
                 >
-                  ×
+                  Ã—
                 </button>
               )}
             </div>
@@ -1462,7 +1630,7 @@ export default function Calendario() {
 
                         {extra > 0 && (
                           <div className="text-[11px] font-black text-slate-400">
-                            +{extra} más
+                            +{extra} mas
                           </div>
                         )}
                       </div>
@@ -1520,7 +1688,7 @@ export default function Calendario() {
                   </h2>
 
                   <p className="mt-1 text-sm font-medium text-slate-500">
-                    {asignacionesPanelAdmin.length} asignación(es)
+                    {asignacionesPanelAdmin.length} asignacion(es)
                   </p>
                 </div>
               </div>
@@ -1535,17 +1703,26 @@ export default function Calendario() {
 
               {asignacionesPanelAdmin.map((a) => {
                 return (
-                  <button
+                  <div
                     key={a.id}
-                    type="button"
-                    disabled={a.es_examen}
+                    role="button"
+                    tabIndex={a.es_examen ? -1 : 0}
                     onClick={() => {
                       if (a.es_examen) return;
 
                       setCitaSeleccionada(a);
                       setModalEditar(true);
                     }}
-                    className={`w-full rounded-2xl border p-4 text-left transition ${
+                    onKeyDown={(event) => {
+                      if (
+                        !a.es_examen &&
+                        (event.key === "Enter" || event.key === " ")
+                      ) {
+                        setCitaSeleccionada(a);
+                        setModalEditar(true);
+                      }
+                    }}
+                    className={`relative w-full rounded-2xl border p-4 text-left transition ${
                       a.es_examen
                         ? "cursor-default"
                         : "cursor-pointer hover:-translate-y-0.5 hover:shadow-md"
@@ -1582,9 +1759,29 @@ export default function Calendario() {
                     <div className="text-xs font-black text-slate-500">
                       {a.es_examen
                         ? "Examen Policial"
-                        : `Clase ${a.numero_clase}`}
+                      : `Clase ${a.numero_clase}`}
                     </div>
-                  </button>
+
+                    {esSuperadmin && (
+                      <div
+                        className="absolute right-3 top-3"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCitaSuperadmin(a);
+                            setModalSuperadmin(true);
+                          }}
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 shadow-sm ring-1 ring-indigo-100 transition hover:bg-indigo-100 hover:text-indigo-800"
+                          title="Herramientas de superadministrador"
+                          aria-label="Herramientas de superadministrador"
+                        >
+                          <MoreVertical size={17} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>
@@ -1597,6 +1794,122 @@ export default function Calendario() {
         onClose={() => setModalNueva(false)}
         onCreada={cargar}
       />
+
+      {modalSuperadmin && citaSuperadmin && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-400/25 p-4 backdrop-blur-sm"
+          onClick={() => setModalSuperadmin(false)}
+        >
+          <div
+            className="w-full max-w-2xl overflow-hidden rounded-[32px] border border-slate-200 bg-white shadow-[0_32px_90px_rgba(15,23,42,0.22)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="relative overflow-hidden border-b border-emerald-100 bg-gradient-to-r from-emerald-50 via-teal-50 to-white px-7 py-6 text-slate-800">
+              <div className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-emerald-200/40 blur-3xl" />
+              <div className="pointer-events-none absolute -bottom-20 left-24 h-48 w-48 rounded-full bg-teal-100/60 blur-3xl" />
+              <div className="flex items-start gap-3">
+                <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-emerald-200 bg-white text-emerald-600 shadow-sm">
+                  <ShieldAlert size={23} />
+                </div>
+                <div className="relative">
+                  <p className="mb-1 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">
+                    Herramientas de superadministrador
+                  </p>
+                  <h3 className="text-xl font-black tracking-tight">
+                    Control avanzado de calendario
+                  </h3>
+                  <p className="mt-1 text-sm text-slate-500">
+                    DiagnÃ³stico, reparaciÃ³n y control de asignaciones.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setModalSuperadmin(false)}
+                className="absolute right-6 top-6 flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 bg-white/90 text-slate-500 shadow-sm transition hover:bg-emerald-50 hover:text-emerald-700"
+                aria-label="Cerrar"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="space-y-6 p-7">
+              <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 sm:grid-cols-3">
+                <div className="border-b border-slate-200 px-4 py-4 sm:border-b-0 sm:border-r">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Estudiante</p>
+                  <p className="mt-1 truncate text-sm font-black text-slate-800">
+                    {citaSuperadmin.estudiante_nombre}
+                  </p>
+                </div>
+                <div className="border-b border-slate-200 px-4 py-4 sm:border-b-0 sm:border-r">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Horario</p>
+                  <p className="mt-1 text-sm font-black text-slate-800">
+                    {citaSuperadmin.hora_inicio?.slice(0, 5)} - {citaSuperadmin.hora_fin?.slice(0, 5)}
+                  </p>
+                </div>
+                <div className="px-4 py-4">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Clase</p>
+                  <p className="mt-1 text-sm font-black text-slate-800">
+                    {citaSuperadmin.es_examen ? "Examen policial" : `Clase ${citaSuperadmin.numero_clase}`}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-3 flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">
+                    Diagnostico y repair
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <button type="button" onClick={() => ejecutarAccionSuperadmin("cancelar_bloque", citaSuperadmin)} className="group flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-amber-300 hover:bg-amber-50/40 hover:shadow-md">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 transition group-hover:bg-amber-100"><Ban size={19} /></span>
+                    <span><span className="block text-sm font-black text-slate-800">Cancelar bloque</span><span className="mt-1 block text-xs font-medium leading-relaxed text-slate-500">Cancela las clases pendientes conservando el historial.</span></span>
+                  </button>
+                  <button type="button" onClick={() => ejecutarAccionSuperadmin("forzar_disponibilidad", citaSuperadmin)} className="group flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-orange-300 hover:bg-orange-50/40 hover:shadow-md">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600 transition group-hover:bg-orange-100"><UnlockKeyhole size={19} /></span>
+                    <span><span className="block text-sm font-black text-slate-800">Forzar disponibilidad</span><span className="mt-1 block text-xs font-medium leading-relaxed text-slate-500">Libera el horario del instructor con una justificaciÃ³n.</span></span>
+                  </button>
+                  <button type="button" onClick={() => ejecutarAccionSuperadmin("conflictos", citaSuperadmin)} className="group flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-50/40 hover:shadow-md">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition group-hover:bg-emerald-100"><ScanSearch size={19} /></span>
+                    <span><span className="block text-sm font-black text-slate-800">Detectar conflictos</span><span className="mt-1 block text-xs font-medium leading-relaxed text-slate-500">Valida cruces de horario, instructor o estudiante.</span></span>
+                  </button>
+                  <button type="button" onClick={() => ejecutarAccionSuperadmin("reparar_estado", citaSuperadmin)} className="group flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-50/40 hover:shadow-md">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 transition group-hover:bg-violet-100"><Wrench size={19} /></span>
+                    <span><span className="block text-sm font-black text-slate-800">Reparar estado</span><span className="mt-1 block text-xs font-medium leading-relaxed text-slate-500">Corrige estados inconsistentes y registra el motivo.</span></span>
+                  </button>
+                </div>
+
+                <button type="button" onClick={() => ejecutarAccionSuperadmin("historial", citaSuperadmin)} className="group mt-3 flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:shadow-md">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition group-hover:bg-slate-200"><History size={19} /></span>
+                  <span><span className="block text-sm font-black text-slate-800">Ver historial de cambios</span><span className="mt-1 block text-xs font-medium text-slate-500">Consulta las acciones avanzadas registradas para esta cita.</span></span>
+                </button>
+              </div>
+
+              <div className="rounded-2xl border border-red-100 bg-red-50/60 p-5">
+                <div className="mb-4 flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-red-100 text-red-600"><Layers3 size={15} /></span>
+                  <p className="text-[10px] font-black uppercase tracking-[0.18em] text-red-500">
+                    Zona crÃ­tica Â· eliminaciÃ³n irreversible
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <button type="button" onClick={() => ejecutarAccionSuperadmin("eliminar_cita", citaSuperadmin)} className="group flex items-start gap-3 rounded-2xl border border-red-200 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:bg-red-50">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600 group-hover:bg-red-100"><Trash2 size={19} /></span>
+                    <span><span className="block text-sm font-black text-red-700">Eliminar esta cita</span><span className="mt-1 block text-xs font-medium leading-relaxed text-red-500">Borra solo esta clase y sus datos dependientes.</span></span>
+                  </button>
+                  <button type="button" onClick={() => ejecutarAccionSuperadmin("eliminar_bloque", citaSuperadmin)} className="group flex items-start gap-3 rounded-2xl border border-red-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-red-300 hover:bg-red-50 hover:shadow-md">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-600 group-hover:bg-red-200"><Layers3 size={19} /></span>
+                    <span><span className="block text-sm font-black text-red-700">Eliminar bloque completo</span><span className="mt-1 block text-xs font-medium leading-relaxed text-red-500">Borra todas las clases regulares de la matrÃ­cula.</span></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <CalendarioEditarForm
         abierto={modalEditar}
