@@ -349,15 +349,42 @@ function RecibosForm({ onSave, initialData = null }) {
     };
 
     useEffect(() => {
+        if (!saldoInfo) return;
+
+        const totalPagado = Number(
+            saldoInfo.total_pagado || 0
+        );
+
+        const saldoPendiente = Number(
+            saldoInfo.saldo_pendiente || 0
+        );
+
+        if (saldoPendiente <= 0) return;
+
+        // Si ya había un anticipo y se registra la solvencia,
+        // el sistema coloca automáticamente solo lo que falta pagar.
         if (
-            form.tipo_pago === "anticipo" &&
-            saldoInfo &&
-            Number(saldoInfo.total_pagado || 0) > 0 &&
-            Number(saldoInfo.saldo_pendiente || 0) > 0
+            form.tipo_pago === "completo" &&
+            totalPagado > 0
         ) {
             setForm((prev) => ({
                 ...prev,
-                monto_pagado: String(redondearMontoCobro(saldoInfo.saldo_pendiente || 0)),
+                monto_pagado: String(
+                    redondearMontoCobro(saldoPendiente)
+                ),
+            }));
+        }
+
+        // Mantiene la regla existente para un segundo anticipo.
+        if (
+            form.tipo_pago === "anticipo" &&
+            totalPagado > 0
+        ) {
+            setForm((prev) => ({
+                ...prev,
+                monto_pagado: String(
+                    redondearMontoCobro(saldoPendiente)
+                ),
             }));
         }
     }, [form.tipo_pago, saldoInfo]);
