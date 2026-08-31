@@ -195,8 +195,8 @@ function RecibosForm({ onSave, initialData = null }) {
         return () => clearTimeout(delay);
     }, [busquedaEstudiante, matriculaSeleccionada]);
 
-    const cargarInfoMatricula = async (
-        matriculaId,
+   const cargarInfoMatricula = async (
+    matriculaId,
         horas = ""
     ) => {
         if (!matriculaId) return;
@@ -210,7 +210,28 @@ function RecibosForm({ onSave, initialData = null }) {
                 `/saldo/?matricula=${matriculaId}${queryHoras}`
             );
 
-            setSaldoInfo(response.data);
+            const informacionSaldo = response.data;
+
+            setSaldoInfo(informacionSaldo);
+
+            const totalPagado = Number(
+                informacionSaldo.total_pagado || 0
+            );
+
+            const saldoPendiente = Number(
+                informacionSaldo.saldo_pendiente || 0
+            );
+
+            // Si ya existe un anticipo, este será el último pago.
+            if (totalPagado > 0 && saldoPendiente > 0) {
+                setForm((prev) => ({
+                    ...prev,
+                    tipo_pago: "completo",
+                    monto_pagado: String(
+                        redondearMontoCobro(saldoPendiente)
+                    ),
+                }));
+            }
         } catch (error) {
             console.error(
                 "Error cargando saldo:",
@@ -220,7 +241,6 @@ function RecibosForm({ onSave, initialData = null }) {
             setSaldoInfo(null);
         }
     };
-
     const obtenerTotalCurso = (
         tipo = tipoCurso,
         horas = form.horas_reforzamiento
@@ -348,46 +368,6 @@ function RecibosForm({ onSave, initialData = null }) {
         });
     };
 
-    useEffect(() => {
-        if (!saldoInfo) return;
-
-        const totalPagado = Number(
-            saldoInfo.total_pagado || 0
-        );
-
-        const saldoPendiente = Number(
-            saldoInfo.saldo_pendiente || 0
-        );
-
-        if (saldoPendiente <= 0) return;
-
-        // Si ya había un anticipo y se registra la solvencia,
-        // el sistema coloca automáticamente solo lo que falta pagar.
-        if (
-            form.tipo_pago === "completo" &&
-            totalPagado > 0
-        ) {
-            setForm((prev) => ({
-                ...prev,
-                monto_pagado: String(
-                    redondearMontoCobro(saldoPendiente)
-                ),
-            }));
-        }
-
-        // Mantiene la regla existente para un segundo anticipo.
-        if (
-            form.tipo_pago === "anticipo" &&
-            totalPagado > 0
-        ) {
-            setForm((prev) => ({
-                ...prev,
-                monto_pagado: String(
-                    redondearMontoCobro(saldoPendiente)
-                ),
-            }));
-        }
-    }, [form.tipo_pago, saldoInfo]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
