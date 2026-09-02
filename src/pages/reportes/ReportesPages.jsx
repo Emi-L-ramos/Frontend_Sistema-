@@ -6,7 +6,6 @@ import {
     FiUsers,
     FiFileText,
     FiBarChart2,
-    FiChevronDown,
     FiShield,
     FiBookOpen,
     FiMapPin,
@@ -33,23 +32,6 @@ import {
     WidthType,
 } from "docx";
 import api from "../../api/axios";
-
-const escaparHtml = (valor) => {
-    return String(valor ?? "").replace(
-        /[&<>"']/g,
-        (caracter) => {
-            const equivalencias = {
-                "&": "&amp;",
-                "<": "&lt;",
-                ">": "&gt;",
-                '"': "&quot;",
-                "'": "&#039;",
-            };
-
-            return equivalencias[caracter];
-        }
-    );
-};
 
 const cargarImagenWord = async (ruta) => {
     try {
@@ -183,14 +165,20 @@ function ReportesPages() {
     const [fechaCertificadoDesde, setFechaCertificadoDesde] = useState("");
     const [fechaCertificadoHasta, setFechaCertificadoHasta] = useState("");
     const [certificados, setCertificados] = useState([]);
-    const [
-    certificadosSeleccionados,
-    setCertificadosSeleccionados,
-] = useState([]);
     const [loadingCertificados, setLoadingCertificados] = useState(false);
 
     const getNombre = (item) => item.estudiante_nombre || "";
     const getCedula = (item) => item.estudiante_cedula || "";
+    const obtenerEtiquetaAparicion = (valor) => {
+            const etiquetas = {
+                Redes_Sociales: "Redes Sociales",
+                Referido: "Referido",
+                Sitio_Web: "Sitio Web",
+                otro: "Otro",
+            };
+
+            return etiquetas[valor] || valor || "";
+        };
     const getTelefono = (item) => item.estudiante_telefono || "";
     const getCurso = (item) => item.tipo_curso || "";
     const getCategoria = (item) =>
@@ -696,6 +684,7 @@ function ReportesPages() {
             "Edad",
             "Sexo",
             "Teléfono",
+            "Como se enteró",
             "Categoría",
             "Curso",
             "Estado",
@@ -707,6 +696,7 @@ function ReportesPages() {
             Number(getEdad(item) || 0),
             getSexo(item),
             getTelefono(item),
+            obtenerEtiquetaAparicion(item.aparicion),
             getCategoria(item),
             getCurso(item),
             getEstadoMatricula(item),
@@ -715,6 +705,7 @@ function ReportesPages() {
         const contenidoExcel = [
             [
                 "REPORTE DE MATRÍCULAS POR EDADES",
+                "",
                 "",
                 "",
                 "",
@@ -732,10 +723,12 @@ function ReportesPages() {
                 "",
                 "",
                 "",
+                "",
             ],
             [
                 "Fecha de generación:",
                 new Date().toLocaleString("es-NI"),
+                "",
                 "",
                 "",
                 "",
@@ -752,6 +745,7 @@ function ReportesPages() {
                 "",
                 "",
                 "",
+                "",
             ],
             [],
             encabezados,
@@ -760,6 +754,7 @@ function ReportesPages() {
             [
                 "TOTAL DE REGISTROS",
                 filtrados.length,
+                "",
                 "",
                 "",
                 "",
@@ -781,24 +776,25 @@ function ReportesPages() {
                 },
                 e: {
                     r: 0,
-                    c: 7,
+                    c: 8,
                 },
             },
         ];
 
         hoja["!cols"] = [
-            { wch: 38 },
-            { wch: 22 },
-            { wch: 10 },
-            { wch: 14 },
-            { wch: 18 },
-            { wch: 24 },
-            { wch: 18 },
-            { wch: 18 },
+            { wch: 38 }, // Nombre
+            { wch: 22 }, // Cédula
+            { wch: 10 }, // Edad
+            { wch: 14 }, // Sexo
+            { wch: 18 }, // Teléfono
+            { wch: 24 }, // Como se enteró
+            { wch: 18 }, // Categoría
+            { wch: 18 }, // Curso
+            { wch: 16 }, // Estado (Faltaba este elemento para la 9.ª columna)
         ];
 
         hoja["!autofilter"] = {
-            ref: `A6:H${filtrados.length + 6}`,
+            ref: `A6:I${filtrados.length + 6}`,
         };
 
         const libro = XLSX.utils.book_new();
@@ -906,13 +902,14 @@ function ReportesPages() {
             };
 
             const anchos = [
-                1300,
-                2500,
-                1700,
-                700,
-                1700,
-                1400,
-                1500,
+                1300, // Fecha Matrícula
+                2300, // Nombre
+                1600, // Cédula
+                600,  // Edad
+                1600, // Como se enteró
+                1200, // Categoría
+                1100, // Curso
+                1100, // Estado
             ];
 
             const encabezados = [
@@ -920,6 +917,7 @@ function ReportesPages() {
                 "Nombre",
                 "Cédula",
                 "Edad",
+                "Como se enteró",
                 "Categoría",
                 "Curso",
                 "Estado",
@@ -947,6 +945,7 @@ function ReportesPages() {
                         getNombre(item),
                         getCedula(item),
                         getEdad(item),
+                        obtenerEtiquetaAparicion(item.aparicion),
                         getCategoria(item),
                         getCurso(item),
                         getEstadoMatricula(item),
