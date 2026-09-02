@@ -1400,7 +1400,7 @@ export default function Calendario() {
               <FaGraduationCap className="text-amber-700" />
 
               <h3 className="text-sm font-black text-amber-800">
-                ExÃ¡menes prÃ³ximos en los siguientes 7 dÃ­as
+                Exámenes próximos en los siguientes 7 días
               </h3>
             </div>
 
@@ -1437,7 +1437,7 @@ export default function Calendario() {
                     </span>
 
                     <span className="font-semibold text-amber-700">
-                      {ex.hora_inicio?.slice(0, 5)} â€” {ex.hora_fin?.slice(0, 5)}
+                      {ex.hora_inicio?.slice(0, 5)} a {ex.hora_fin?.slice(0, 5)}
                     </span>
 
                     <span className="text-xs font-medium text-amber-600">
@@ -1493,7 +1493,7 @@ export default function Calendario() {
                 onChange={(e) =>
                   setBusquedaEstudiante(e.target.value)
                 }
-                placeholder="Nombre o cÃ©dula"
+                placeholder="Nombre o cédula"
                 className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 pr-11 text-sm font-semibold text-slate-700 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-4 focus:ring-blue-100"
               />
 
@@ -1504,9 +1504,9 @@ export default function Calendario() {
                     setBusquedaEstudiante("")
                   }
                   className="absolute right-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-slate-100 text-lg font-bold text-slate-500 hover:bg-slate-200"
-                  aria-label="Limpiar bÃºsqueda"
+                  aria-label="Limpiar búsqueda"
                 >
-                  Ã—
+                  &times;
                 </button>
               )}
             </div>
