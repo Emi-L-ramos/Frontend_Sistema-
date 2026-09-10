@@ -439,7 +439,7 @@ function CertificadosPage() {
         ) {
             Swal.fire(
                 "Confirmación requerida",
-                "Confirme que los estudiantes realizaron al menos 8 horas de reforzamiento.",
+                "Confirme que los estudiantes realizaron al menos 6 horas de reforzamiento.",
                 "info"
             );
 
