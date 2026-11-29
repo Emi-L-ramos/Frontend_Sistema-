@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  Bell,
   ChevronLeft,
   ChevronRight,
   MoreVertical,
@@ -123,6 +124,7 @@ export default function Calendario() {
   const [hoyCitas, setHoyCitas] = useState([]);
   const [diaSeleccionado, setDiaSeleccionado] = useState(null);
   const [modalNueva, setModalNueva] = useState(false);
+  const [mostrarExamenes, setMostrarExamenes] = useState(false);
   const [modalExamen, setModalExamen] = useState(false);
   const [modalResultadoExamen, setModalResultadoExamen] = useState(false);
   const [modalEditar, setModalEditar] = useState(false);
@@ -177,6 +179,15 @@ export default function Calendario() {
   };
 
   useEffect(() => { cargar(); }, [vy, vm, filtroInstructor]);
+
+  useEffect(() => {
+    if (!mostrarExamenes) return;
+    const cerrarConEscape = (event) => {
+      if (event.key === "Escape") setMostrarExamenes(false);
+    };
+    window.addEventListener("keydown", cerrarConEscape);
+    return () => window.removeEventListener("keydown", cerrarConEscape);
+  }, [mostrarExamenes]);
 
   useEffect(() => {
     if (!esInstructor) {
@@ -1291,21 +1302,114 @@ export default function Calendario() {
               </h1>
 
               <p className="mt-2 text-base text-slate-500">
-                AsignaciÃ³n de horarios y estudiantes
+                Asignación de horarios y estudiantes
               </p>
             </div>
           </div>
 
-          {esAdmin && (
-            <button
-              type="button"
-              onClick={() => setModalNueva(true)}
-              className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-8 text-sm font-black text-white shadow-lg shadow-emerald-600/25 transition-all duration-300 hover:-translate-y-0.5 hover:bg-emerald-700 hover:shadow-emerald-600/35 md:w-auto"
-            >
-              <FaPlus className="text-sm transition-transform duration-300 group-hover:rotate-90" />
-              Nueva Asignacion
-            </button>
-          )}
+          <div className="flex w-full items-center justify-end gap-3 lg:w-auto">
+            <div className="relative shrink-0">
+              {mostrarExamenes && (
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setMostrarExamenes(false)}
+                  aria-hidden="true"
+                />
+              )}
+              <button
+                type="button"
+                onClick={() => setMostrarExamenes((prev) => !prev)}
+                aria-label={`Exámenes próximos: ${examenesProximos.length}`}
+                aria-expanded={mostrarExamenes}
+                aria-controls={mostrarExamenes ? "panel-examenes-proximos" : undefined}
+                title="Exámenes próximos"
+                className={`relative flex h-12 w-12 items-center justify-center rounded-2xl border bg-white shadow-sm transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600 ${mostrarExamenes ? "z-50 border-blue-200 text-blue-600" : "border-slate-200 text-slate-600"}`}
+              >
+                <Bell size={23} strokeWidth={2} />
+                {examenesProximos.length > 0 && (
+                  <span className="absolute -right-1.5 -top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-white bg-red-500 px-1 text-[10px] font-black text-white shadow-sm">
+                    {examenesProximos.length > 99 ? "99+" : examenesProximos.length}
+                  </span>
+                )}
+              </button>
+
+              {mostrarExamenes && (
+                <section
+                  id="panel-examenes-proximos"
+                  aria-label="Exámenes próximos"
+                  className="fixed left-4 right-4 top-24 z-50 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-slate-900/15 lg:absolute lg:left-auto lg:right-0 lg:top-full lg:mt-3 lg:w-[390px]"
+                >
+                  <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/80 px-5 py-4">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-100 text-blue-600">
+                      <FaGraduationCap size={22} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-base font-black text-slate-800">Exámenes próximos</h3>
+                      <p className="mt-1 text-xs font-medium text-slate-500">Programados en los siguientes 7 días</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setMostrarExamenes(false)}
+                      aria-label="Cerrar notificaciones"
+                      className="rounded-xl p-2 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+
+                  <div className="max-h-[min(380px,55vh)] space-y-3 overflow-y-auto p-4">
+                    {examenesProximos.length === 0 ? (
+                      <div className="flex flex-col items-center py-10 text-center">
+                        <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                          <Bell size={26} />
+                        </div>
+                        <p className="text-sm font-bold text-slate-600">No hay exámenes próximos</p>
+                        <p className="mt-1 text-xs text-slate-400">Las próximas asignaciones aparecerán aquí.</p>
+                      </div>
+                    ) : (
+                      examenesProximos.map((ex) => {
+                        const fechaEx = new Date(ex.fecha + "T00:00:00");
+                        const esHoy = ex.fecha === hoyStr;
+                        return (
+                          <div key={ex.id} className="rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-blue-200 hover:bg-blue-50/40">
+                            <div className="mb-3 flex items-center justify-between">
+                              <span className={`rounded-full px-3 py-1 text-[10px] font-black uppercase ${esHoy ? "bg-red-100 text-red-600" : "bg-blue-100 text-blue-700"}`}>
+                                {esHoy ? "HOY" : fechaEx.toLocaleDateString("es-NI", { weekday: "short", day: "numeric", month: "short" })}
+                              </span>
+                              <span className="h-2 w-2 rounded-full bg-red-500" />
+                            </div>
+                            <h4 className="text-sm font-black text-slate-800">{ex.estudiante_nombre}</h4>
+                            <div className="mt-2 flex items-center gap-2 text-xs font-semibold text-slate-500">
+                              <FaClockIcon className="text-blue-500" />
+                              {ex.hora_inicio?.slice(0, 5)} - {ex.hora_fin?.slice(0, 5)}
+                            </div>
+                            <div className="mt-2 flex items-center gap-2 text-xs font-medium text-slate-500">
+                              <FaChalkboardTeacher className="text-blue-500" />
+                              Instructor: {ex.instructor_nombre || "Sin instructor"}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                  <div className="border-t border-slate-100 bg-slate-50 px-5 py-3 text-center">
+                    <p className="text-xs font-semibold text-slate-500">{examenesProximos.length} examen(es) próximo(s)</p>
+                  </div>
+                </section>
+              )}
+            </div>
+
+            {esAdmin && (
+              <button
+                type="button"
+                onClick={() => setModalNueva(true)}
+                className="group inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-8 text-sm font-black text-white shadow-lg shadow-emerald-600/25 transition-all duration-300 hover:-translate-y-0.5 hover:bg-emerald-700 hover:shadow-emerald-600/35 md:flex-none"
+              >
+                <FaPlus className="text-sm transition-transform duration-300 group-hover:rotate-90" />
+                Nueva Asignación
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -1393,62 +1497,6 @@ export default function Calendario() {
             </div>
           </div>
         </div>
-
-        {examenesProximos.length > 0 && (
-          <div className="mb-5 rounded-[24px] border border-amber-200 bg-amber-50 px-5 py-4 shadow-sm">
-            <div className="mb-3 flex items-center gap-2">
-              <FaGraduationCap className="text-amber-700" />
-
-              <h3 className="text-sm font-black text-amber-800">
-                Exámenes próximos en los siguientes 7 días
-              </h3>
-            </div>
-
-            <ul className="space-y-2">
-              {examenesProximos.map((ex) => {
-                const fechaEx = new Date(ex.fecha + "T00:00:00");
-                const esHoy = ex.fecha === hoyStr;
-
-                const etiqueta = esHoy
-                  ? "HOY"
-                  : fechaEx.toLocaleDateString("es-ES", {
-                      weekday: "short",
-                      day: "numeric",
-                      month: "short",
-                    });
-
-                return (
-                  <li
-                    key={ex.id}
-                    className="flex flex-wrap items-center gap-3 rounded-2xl bg-white px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-100"
-                  >
-                    <span
-                      className={`rounded-full px-3 py-1 text-xs font-black ${
-                        esHoy
-                          ? "bg-red-500 text-white"
-                          : "bg-amber-100 text-amber-800"
-                      }`}
-                    >
-                      {etiqueta}
-                    </span>
-
-                    <span className="font-black">
-                      {ex.estudiante_nombre}
-                    </span>
-
-                    <span className="font-semibold text-amber-700">
-                      {ex.hora_inicio?.slice(0, 5)} a {ex.hora_fin?.slice(0, 5)}
-                    </span>
-
-                    <span className="text-xs font-medium text-amber-600">
-                      Instructor: {ex.instructor_nombre || "Sin instructor"}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
 
         <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
